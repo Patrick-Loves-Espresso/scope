@@ -251,7 +251,7 @@ def test_show_preflights_each_reviewer_and_the_adjudicator(planned, fake, monkey
 
 
 def test_a_cli_older_than_the_policy_minimum_is_refused(planned, fake, monkeypatch):
-    monkeypatch.setenv("FAKE_VERSION", "2.1.278")  # the policy requires claude 2.1.280; codex's 0.160.0 is met
+    monkeypatch.setenv("FAKE_VERSION", "2.1.278")  # the policy requires claude 2.1.280; codex's 0.166.0 is met
     old = "claude CLI claude 2.1.278 is older than 2.1.280; update it"
     shown = reviewers(planned, "show", "--preflight")
     assert shown["refine"]["preflight"] == {"claude": old, "codex": "ready", "adjudicator": "ready"}

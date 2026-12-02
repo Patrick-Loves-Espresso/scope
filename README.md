@@ -211,7 +211,7 @@ There are two sets: `refine`, used by `/epic_refine`, and `audit`, used by
   `/epic_refine` and `/audit_epic` stop and ask you to.
 
 Without your own choice, the defaults are Claude (`opus`) and Codex
-(`gpt-6.1-sol`), at `high` effort for refinement and `xhigh` for the audit.
+(`gpt-6.2-sol`), at `high` effort for refinement and `xhigh` for the audit.
 Claude's `opus` and `sonnet` are aliases that follow the latest model of the
 family; Codex models are pinned. OpenCode models are written as
 `provider/model`, exactly as OpenCode takes them. Scope never guesses a model
@@ -252,7 +252,7 @@ judged. To add up every epic, run
 ```
 | Reviewer    | Model/effort     | Runs | Time    | Blocking | Major | Minor | Fixed | Rejected |
 | opus        | opus/xhigh       | 3    | 21m 40s | 0 (0)    | 4 (2) | 3 (3) | 6     | 1        |
-| gpt-6-1-sol | gpt-6.1-sol/xhigh | 3   | 18m 05s | 1 (1)    | 3 (1) | 1 (1) | 4     | 1        |
+| gpt-6-2-sol | gpt-6.2-sol/xhigh | 3   | 18m 05s | 1 (1)    | 3 (1) | 1 (1) | 4     | 1        |
 ```
 
 ## Running Scope with Director

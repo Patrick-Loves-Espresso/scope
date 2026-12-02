@@ -278,7 +278,7 @@ check_install() {
   grep -n "Path selection rule" "$tmpdir/.claude/skills/project-documentation/SKILL.md"
   grep -n "Do not ask for a Jira project key" "$tmpdir/.claude/skills/project-tracking/SKILL.md"
   grep -n '^model: opus$' "$tmpdir/.claude/agents/developer.md"
-  grep -n '^model: gpt-6\.1-sol$' "$tmpdir/plugins/scope/agents/developer.md"
+  grep -n '^model: gpt-6\.2-sol$' "$tmpdir/plugins/scope/agents/developer.md"
   grep -n '^model_reasoning_effort: xhigh$' "$tmpdir/plugins/scope/agents/developer.md"
 
   rm -rf "$tmpdir"

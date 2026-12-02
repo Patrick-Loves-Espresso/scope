@@ -21,7 +21,7 @@ rejection is overturned. Suggestions are optional and never tracked.
 ## refine 1 · full · 2026-09-23T10:00:00Z
 - commit: 0123456789abcdef0123456789abcdef01234567
 - reviewer opus · opus/high · completed · changes_required · 412s
-- reviewer gpt-6-1-sol · gpt-6.1-sol/high · completed · approve · 380s
+- reviewer gpt-6-2-sol · gpt-6.2-sol/high · completed · approve · 380s
 
 ### R1.opus.1 · major · feasibility
 - evidence: plan.md "Approach" assumes a queue that 05-building-blocks.md does not have
