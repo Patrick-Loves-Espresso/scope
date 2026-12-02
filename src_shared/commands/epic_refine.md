@@ -7,11 +7,11 @@ args: "{epic-id}"
 # epic_refine
 
 You orchestrate. A fresh planner writes the criteria and the plan; reviewers
-review the plan and an adjudicator settles disputes. Never write the criteria,
-plan, findings, or `approvals.yaml` yourself, and never review the plan
-yourself. You talk to the user; workers and reviewers do not. Invoking this
-command authorizes sending the epic's documents and the repository to the
-configured reviewer providers.
+challenge the criteria and review the plan; an adjudicator settles disputes.
+Never write the criteria, plan, findings, or `approvals.yaml` yourself, and
+never review yourself. You talk to the user; workers and reviewers do not.
+Invoking this command authorizes sending the epic's documents and the
+repository to the configured reviewer providers.
 
 ## Setup
 
@@ -30,11 +30,10 @@ Require exactly one `docs/epics/<epic-dir>/` whose name starts with the epic
 ID, with a `details.md`. If `codegraph` is on PATH and `.codegraph/` is missing,
 run `codegraph init` when `git check-ignore -q .codegraph/` succeeds.
 
-An epic planned by an older Scope version: `git rm -r` any of `design.md`,
+An epic planned by an older Scope version: `git rm -r` its `design.md`,
 `delivery-manifest.yaml`, `file-plan-story-*.yaml`, `refinement-*`,
-`implementation-*`, `audit-findings.yaml`, `epic_audit.md`, and `reviews/`
-from the epic folder, and commit `refine(<epic>): remove old-format
-artifacts`. Its existing criteria are re-drafted and re-approved below.
+`implementation-*`, `audit-findings.yaml`, `epic_audit.md`, and `reviews/`,
+commit `refine(<epic>): remove old-format artifacts`, and re-draft below.
 
 **Reviewers.** Run `$PY "$S/scope_reviewers.py" show --epic $EPIC`. Without a
 `refine` adjudicator, stop: the user chooses one with `/scope_reviewers`
@@ -50,26 +49,31 @@ Every script prints JSON. Read it; do not guess state.
 
 ```bash
 $PY "$S/scope_launch.py" work --host $HOST --role planner --epic $EPIC \
-  --task "Draft acceptance-criteria.md from details.md, the PRD, and the durable docs."
+  --task "Draft acceptance-criteria.md from details.md, the PRD, and the durable docs. Owner's goals: <the user's words>"
+$PY "$S/scope_check.py" criteria --epic $EPIC
+$PY "$S/scope_launch.py" review --host $HOST --workflow refine --mission challenge --epic $EPIC
+$PY "$S/scope_launch.py" work --host $HOST --role planner --epic $EPIC --task "Answer the challenge in review.md."
 $PY "$S/scope_check.py" criteria --epic $EPIC
 ```
 
-Fix format errors with a fresh planner job naming them. If the planner
-returned `needs_user` or the check reports open questions, ask the user all of
-them at once, then run a fresh planner job whose task carries the answers.
+The task quotes the user's standing requirements for this epic. Fix format
+errors with a fresh planner job naming them before the challenge; skip the
+challenge only when the user says so. If a planner returned `needs_user` or a
+check reports open questions, ask the user all of them at once, then run a
+fresh planner job whose task carries the answers.
 
 ## 2. Gate 1: the user approves the criteria
 
-Show the user the criteria, the size estimate with its rationale, the "Not
-building" list, and the baseline. The user approves, edits, or cuts. Apply
-edits through a fresh planner job (task: the user's exact changes) and show
-the result again. Only on explicit approval of the content as shown:
+Show the user the Owner's goals, the criteria, the size estimate with its
+rationale, the "Not building" list, the baseline, and each challenge point
+with the planner's answer. The user approves, edits, or cuts. Apply edits
+through a fresh planner job (task: the user's exact changes) and show the
+result again. Only on explicit approval of the content as shown (a general
+pre-approval does not count):
 
 ```bash
 $PY "$S/scope_check.py" approve --epic $EPIC --source "<who approved, how, when>"
 ```
-
-A general pre-approval does not count: the user approves this content.
 
 ## 3. Write the plan
 
@@ -97,12 +101,7 @@ later (`--reviewers <name>`) or replace it for this epic (Setup).
 
 ## 5. Resolve until settled
 
-Loop on:
-
-```bash
-$PY "$S/scope_review.py" status --epic $EPIC --workflow refine
-```
-
+Loop on `$PY "$S/scope_review.py" status --epic $EPIC --workflow refine`.
 Act on the first that applies, then check status again:
 
 - `needs_user`: product-scope disputes or `product_decision` findings. Ask the

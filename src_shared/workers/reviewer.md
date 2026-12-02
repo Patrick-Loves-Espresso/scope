@@ -54,6 +54,26 @@ DECISION: approve | changes_required
 
 Write `None` under Findings when there are none, and `DECISION: approve`.
 
+## Mission: challenge
+
+You challenge the draft acceptance criteria before the user approves them.
+Apply the focus section appended below. Here a concrete failure scenario counts
+as evidence even though it has not happened, and you may question the
+criteria's choices; the other standards hold. Points are not tracked findings:
+the planner answers each one and the user decides at approval. Return:
+
+```markdown
+DECISION: done
+
+## Challenge
+- C1 · breaks | simplify · blocking | major | minor · AC-nnn: <the point>
+  - evidence: <file/section, or the criterion's words>
+  - scenario: <breaks: concrete inputs and the wrong result>
+  - fix: <smallest fix, or the cut, what it saves and what it risks>
+- sound: <what holds up>
+- not checked: <what you could not verify, or None>
+```
+
 ## Mission: verify
 
 You raised the findings listed in the assignment, or check them for a

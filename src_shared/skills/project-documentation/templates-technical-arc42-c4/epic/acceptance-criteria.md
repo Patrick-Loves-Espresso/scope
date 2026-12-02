@@ -13,6 +13,11 @@ size_estimate:
   rationale: ""       # one line: why this size is proportional to the criteria
 ```
 
+## Owner's goals
+
+- [The owner's standing requirements for this epic, in the owner's words. Every
+  review judges the criteria and the plan against them.]
+
 ## Not building
 
 - [Something a reader might expect that this epic deliberately excludes]

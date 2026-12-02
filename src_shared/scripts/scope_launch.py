@@ -29,16 +29,18 @@ CRITERIA_WRITING = SCOPE_ROOT / "governance" / "criteria-writing.md"
 FOCUS = {
     "refine": SCOPE_ROOT / "commands" / "epic_refine" / "reviewer-refinement.md",
     "audit": SCOPE_ROOT / "commands" / "audit_epic" / "reviewer-audit.md",
+    "challenge": SCOPE_ROOT / "commands" / "epic_refine" / "reviewer-challenge.md",
 }
 DECISIONS = {
     "full": {"approve", "changes_required"},
+    "challenge": {"done"},
     "verify": {"done"},
     "adjudicate": {"done"},
     "check": {"approved", "concerns", "implementation_growth", "scope_growth"},
     "diagnose": {"diagnosed"},
 }
 REVIEW_MISSIONS = {"full", "verify", "adjudicate", "diagnose"}
-MISSIONS = {"refine": REVIEW_MISSIONS, "audit": REVIEW_MISSIONS, "implement": {"check"}}
+MISSIONS = {"refine": REVIEW_MISSIONS | {"challenge"}, "audit": REVIEW_MISSIONS, "implement": {"check"}}
 RECHECKABLE = {"closed", "closed_unverified", "closed_rejected", "accepted_tradeoff"}
 REPORTED = ("name", "role", "cli", "model", "effort", "optional", "status", "decision", "error", "duration_seconds",
             "retried_after")
@@ -179,7 +181,7 @@ def _assignments(args: argparse.Namespace, review: reviews.Review, chosen: dict[
     unknown = [name for name in explicit if name not in by_name]
     if unknown:
         raise ScopeError(f"unknown reviewers {unknown}; this epic's reviewers: {sorted(by_name)}")
-    if args.mission == "full":
+    if args.mission in ("full", "challenge"):
         return [{"reviewer": entry, "findings": {}, "credit": {}}
                 for entry in ([by_name[name] for name in explicit] or chosen["reviewers"])]
     if args.mission in ("check", "diagnose"):
@@ -231,8 +233,8 @@ def _assignments(args: argparse.Namespace, review: reviews.Review, chosen: dict[
 def reviewer_prompt(args: argparse.Namespace, root: Path, epic: Path, review: reviews.Review, findings: dict,
                     cli: str) -> str:
     parts = [_read(SCOPE_ROOT / "workers" / "reviewer.md")]
-    if args.mission == "full":
-        parts.append(_read(FOCUS[args.workflow]))
+    if args.mission in ("full", "challenge"):
+        parts.append(_read(FOCUS[args.workflow if args.mission == "full" else "challenge"]))
     assignment = [
         "## Assignment", "", f"- Mission: {args.mission}", f"- Epic: `{args.epic}`, folder `{epic.relative_to(root)}`",
         f"- Repository root: `{root}`", f"- CodeGraph: {codegraph_line(cli, root, reviewer=True)}",
@@ -341,7 +343,8 @@ def _round_lines(args, number: int, commit: str, rows: list[dict], size: dict | 
                 resets[finding_id] = f"{outcome} by {name}"
         if args.mission == "diagnose":
             lines.append(f"- {args.finding} · {name}: diagnosis — see Diagnosis ({name}) below")
-        extra = {"full": "Suggestions", "diagnose": "Diagnosis", "check": "Rationale"}.get(args.mission)
+        extra = {"full": "Suggestions", "challenge": "Challenge", "diagnose": "Diagnosis",
+                 "check": "Rationale"}.get(args.mission)
         body = section(row["text"], extra) if extra else None
         if body and body.lower() not in ("none", "- none"):
             lines += ["", f"#### {extra} ({name})", "", body]
@@ -363,7 +366,8 @@ def cmd_review(args: argparse.Namespace) -> None:
     assignments = _assignments(args, review, chosen)
     number = reviews.next_round(review, args.workflow)
     if args.workflow == "refine":
-        commit_paths(root, [epic], f"refine({args.epic}): plan revision for review round {number}")
+        commit_paths(root, [epic], f"refine({args.epic}): {'criteria draft' if args.mission == 'challenge' else 'plan revision'} "
+                     f"for review round {number}")
     elif git(root, "status", "--porcelain"):
         raise ScopeError("commit or discard every change before a review; the round records the reviewed commit")
     commit = git(root, "rev-parse", "HEAD")
