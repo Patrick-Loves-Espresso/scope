@@ -33,7 +33,8 @@ Follow the `acceptance-criteria.md` template:
 - open product questions, all at once, each with its options and their
   consequences.
 
-Describe outcomes, not code structure. Keep terminology and prior product
+Describe outcomes, not code structure, and follow
+`governance/criteria-writing.md`. Keep terminology and prior product
 decisions consistent. Do not reinterpret criteria the user already approved;
 a change needs the user's renewed approval.
 

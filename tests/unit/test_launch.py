@@ -224,6 +224,16 @@ def test_worker_prompts_give_the_time_limit_as_guidance(planned, fake):
     assert "with every file it imports through an `@path` line" in prompt
 
 
+def test_only_the_planner_prompt_gets_the_criteria_writing_rules(planned, fake):
+    work(planned)
+    work(planned, role="implementer", task="Implement plan.md.")
+    runs = planned / "tmp_debug" / "scope-runs"
+    planner = sorted(runs.rglob("*-planner/prompt.md"))[-1].read_text()
+    implementer = sorted(runs.rglob("*-implementer/prompt.md"))[-1].read_text()
+    assert "# Writing Acceptance Criteria" in planner and "Approved criteria keep their words" in planner
+    assert "# Writing Acceptance Criteria" not in implementer
+
+
 def test_implementer_leaving_changes_uncommitted_is_warned(planned, fake, monkeypatch):
     monkeypatch.setenv("FAKE_MESSAGE", "Done.\nSTATUS: done")
     (planned / "src").mkdir()
