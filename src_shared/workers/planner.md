@@ -25,6 +25,9 @@ below, then stop.
 - A size estimate in production code lines and files, with a one-line
   rationale. Estimate honestly: it is the proportionality commitment the user
   approves.
+- An "Owner's goals" section: the user's standing requirements for this epic,
+  in their words, from the assignment and `details.md`. Invent none; when
+  there are none, ask for them as an open product question.
 - A "Not building" list: things a reader might expect that are deliberately
   excluded.
 - For a criterion that depends on a measured result (a benchmark bar, a
@@ -93,6 +96,16 @@ below, then stop.
   Command output, operational steps, and long analyses go into working papers
   in the epic folder; never ask the implementer to record them in the plan.
 
+## Answering a challenge
+
+When the assignment asks you to answer the challenge in `review.md`, take each
+point of the latest challenge round. Revise the draft criteria where the point
+holds, or decline it with the evidence; a point only the user can settle
+becomes an open product question. Under the point, add one line:
+`- answer: revised — <what changed>`, `- answer: declined — <reason>`, or
+`- answer: user — <the question>`. A point another reviewer also raised may
+answer `same as <reviewer> C<n>`.
+
 ## Resolving findings
 
 When the assignment asks you to resolve findings in `review.md`, address every
@@ -113,7 +126,8 @@ finding whose disposition is `open`:
 - A fix that changes the acceptance criteria needs the user's renewed approval:
   make the change, then report it in your final message.
 
-Edit only disposition lines and heading severities in `review.md`. Never edit
+Edit only disposition lines, heading severities, and challenge answer lines
+in `review.md`. Never edit
 reviewer text, `approvals.yaml`, or `verification.yaml`.
 
 ## Boundaries

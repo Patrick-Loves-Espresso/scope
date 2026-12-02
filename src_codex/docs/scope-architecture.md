@@ -153,9 +153,15 @@ Runs in the main checkout. A planner job drafts `acceptance-criteria.md`;
 `scope_check.py criteria` checks its structure; product questions go to the
 user in one batch. Before Gate 1 the planner runs the project's existing
 tests, lint, and type checks and records pre-existing failures under
-"Baseline"; whether to fix them is a product question. At Gate 1 the user
-approves the criteria, the size estimate, the "not building" list, and the
-baseline as shown; `scope_check.py approve` commits the file and records its
+"Baseline"; whether to fix them is a product question. The draft carries
+the user's standing requirements as "Owner's goals". The epic's refine
+reviewers then challenge it (`review --mission challenge`, U47): what breaks or
+is missing against those goals, and what is over-built or could safely be
+smaller. A challenge round is recorded in `review.md` but tracks no findings
+and counts as no review; a planner job answers each point (revised, declined,
+or a question for the user). At Gate 1 the user approves the Owner's goals,
+the criteria, the size estimate, the "not building" list, and the baseline as
+shown, having seen each challenge point and its answer; `scope_check.py approve` commits the file and records its
 git blob hash and commit in `approvals.yaml`.
 A planner job then writes `plan.md`, which `scope_check.py plan` checks; its
 validation must declare a `lint` and a `types` check (`required_checks` in the
@@ -254,7 +260,7 @@ commit; a later commit stays covered only when it changes nothing but
 | Script | Responsibility |
 |---|---|
 | `scope_providers.py` | Provider command lines, preflight, run with timeout and process-tree kill, a private data directory per OpenCode run |
-| `scope_launch.py` | `work` (planner, implementer) and `review` (full, verify, adjudicate, check, diagnose) jobs |
+| `scope_launch.py` | `work` (planner, implementer) and `review` (full, challenge, verify, adjudicate, check, diagnose) jobs |
 | `scope_review.py` | `review.md` parsing, finding states, `status`, user `decide` |
 | `scope_verify.py` | `run`, `size`, `covers`, `lines` |
 | `scope_check.py` | `criteria`, `approve`, `plan`, `gate2`, `merge`, `waive` |

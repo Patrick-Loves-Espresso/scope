@@ -31,7 +31,7 @@ for genuine product decisions.
 - **`/prd_create`** — Interview the user to create a lightweight first-pass PRD before refinement
 - **`/prd_refine`** — Interactively refine a product requirements document using a checklist-driven approach
 - **`/prd_breakdown`** — Break the PRD into implementable epics with architecture and dependency analysis
-- **`/epic_refine`** — Draft observable acceptance criteria with a size estimate and a "not building" list for your approval, write a living plan, and settle one review by your reviewers
+- **`/epic_refine`** — Draft observable acceptance criteria with your goals, a size estimate and a "not building" list, have your reviewers challenge them (what breaks, what is over-built) before your approval, write a living plan, and settle one review by your reviewers
 - **`/implement`** — Build the plan in a git worktree with one implementer that commits per story, runner-executed tests, a size check after each story, finalized docs, and the independent audit
 - **`/audit_epic`** — Your reviewers audit the branch independently, including docs against code; findings are fixed and verified, or rejected and adjudicated
 - **`/wrap_epic`** — Show the exact commit for your approval and merge exactly that commit, with the approval recorded in the merge commit

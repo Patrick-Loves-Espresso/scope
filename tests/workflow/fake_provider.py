@@ -193,6 +193,10 @@ def reviewer(prompt: str) -> str:
     if mission == "adjudicate":
         outcome = os.environ.get("FAKE_ADJUDICATION") or "rejection_upheld"
         return "DECISION: done\n\n## Outcomes\n" + "".join(f"- {i}: {outcome} — examined from scratch\n" for i in ids)
+    if mission == "challenge":
+        return ("DECISION: done\n\n## Challenge\n- C1 · simplify · major · AC-001: one trimming rule would do.\n"
+                "  - evidence: AC-001 lists three cases\n  - fix: keep one rule; saves 20 lines, risks nothing\n"
+                "- sound: the criteria are observable\n- not checked: None\n")
     if mission == "check":
         return "DECISION: implementation_growth\n\n## Rationale\nThe extra code serves AC-001.\n"
     return "DECISION: diagnosed\n\n## Diagnosis\nThe fix touched the wrong module.\n"

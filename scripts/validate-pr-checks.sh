@@ -207,7 +207,8 @@ check_install() {
   for root in .claude plugins/scope; do
     for path in \
       commands/epic_refine.md commands/implement.md commands/audit_epic.md commands/wrap_epic.md \
-      commands/epic_refine/reviewer-refinement.md commands/audit_epic/reviewer-audit.md \
+      commands/epic_refine/reviewer-refinement.md commands/epic_refine/reviewer-challenge.md \
+      commands/audit_epic/reviewer-audit.md \
       commands/overseer.md commands/overseer/drift-audit.md commands/overseer/oversight.md \
       workers/planner.md workers/implementer.md workers/reviewer.md \
       governance/simplicity-and-size.md governance/developer-checklist.md governance/criteria-writing.md \

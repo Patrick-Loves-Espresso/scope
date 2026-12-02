@@ -180,10 +180,26 @@ def test_check_records_size_and_diagnosis_records_an_outcome(planned, fake):
         ("implement", "check", (), "--context is required"),
         ("refine", "diagnose", ("--finding", "R9.claude.1"), "--finding must name"),
         ("refine", "adjudicate", (), "no findings need"),
+        ("audit", "challenge", (), "has no challenge mission"),
     ],
 )
 def test_review_argument_errors(planned, fake, workflow, mission, extra, message):
     assert message in review(planned, workflow, mission, *extra, expect=1)["error"]
+
+
+def test_a_challenge_round_records_its_points_without_counting_as_a_review(planned, fake):
+    challenged = review(planned, "refine", "challenge")
+    assert rows(challenged) == [("claude", "completed"), ("codex", "completed")]
+    assert challenged["summary"]["missing_reviews"] == ["claude", "codex"]
+    text = (planned / EPIC_DIR / "review.md").read_text()
+    assert "## refine 1 · challenge · " in text and "#### Challenge (codex)" in text
+    assert "- C1 · simplify · major · AC-001: one trimming rule would do." in text
+    prompt = sorted((planned / "tmp_debug" / "scope-runs").rglob("*-refine-challenge/prompt-*.md"))[0].read_text()
+    assert "## Focus: challenge of the draft criteria" in prompt and "## Focus: refinement review" not in prompt
+    assert "## Mission: challenge" in prompt
+    assert "criteria draft for review round 1" in git(planned, "log", "--format=%s")
+    reviewed = review(planned, "refine", "full")
+    assert reviewed["round"] == 2 and reviewed["summary"]["missing_reviews"] == []
 
 
 def test_audit_review_requires_a_clean_tree(planned, fake):
