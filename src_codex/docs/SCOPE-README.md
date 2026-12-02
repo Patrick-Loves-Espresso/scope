@@ -279,7 +279,7 @@ your-project/
 │   ├── workers/            # Planner, implementer, reviewer prompts
 │   ├── agents/             # Standalone roles
 │   ├── skills/             # Documentation templates and tracking
-│   ├── governance/         # Simplicity and size rules, developer checklist
+│   ├── governance/         # Simplicity and size, criteria writing, developer checklist
 │   ├── config/             # scope-policy.yaml (the only policy file)
 │   └── scripts/            # Launcher, verification runner, checker
 ├── plugins/

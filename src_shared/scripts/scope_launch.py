@@ -25,6 +25,7 @@ from scope_common import (
 STATUS = re.compile(r"^STATUS:\s*(done|needs_user|needs_check|blocked)\s*$", re.MULTILINE)
 TEMPLATES = SCOPE_ROOT / "skills" / "project-documentation" / "templates-technical-arc42-c4" / "epic"
 GOVERNANCE = SCOPE_ROOT / "governance" / "simplicity-and-size.md"
+CRITERIA_WRITING = SCOPE_ROOT / "governance" / "criteria-writing.md"
 FOCUS = {
     "refine": SCOPE_ROOT / "commands" / "epic_refine" / "reviewer-refinement.md",
     "audit": SCOPE_ROOT / "commands" / "audit_epic" / "reviewer-audit.md",
@@ -102,6 +103,8 @@ def worker_prompt(role: str, host: str, root: Path, epic: Path, epic_id: str, ta
             f"- Milestone verification command: `{runner} run --epic {epic_id} --milestone <milestone id>`",
         ]
     lines += ["", "## Task", "", task, "", "## Governance (appended by Scope)", "", _read(GOVERNANCE), ""]
+    if role == "planner":
+        lines += [_read(CRITERIA_WRITING), ""]
     return "\n".join(lines)
 
 

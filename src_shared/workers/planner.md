@@ -21,7 +21,7 @@ below, then stop.
 
 - Concise, observable criteria with stable IDs (`AC-001`, `AC-002`, ...),
   including the error cases that matter to the product. No implementation
-  detail.
+  detail. Write them by the criteria-writing rules appended below.
 - A size estimate in production code lines and files, with a one-line
   rationale. Estimate honestly: it is the proportionality commitment the user
   approves.

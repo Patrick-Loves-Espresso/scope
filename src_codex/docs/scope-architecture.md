@@ -74,7 +74,7 @@ scope/
 │   ├── workers/         # planner.md, implementer.md, reviewer.md
 │   ├── scripts/         # scope_launch, scope_providers, scope_review, scope_verify, scope_check, scope_oversee, scope_common
 │   ├── config/          # scope-policy.yaml (the only policy file)
-│   ├── governance/      # simplicity-and-size.md, developer-checklist.md
+│   ├── governance/      # simplicity-and-size.md, criteria-writing.md, developer-checklist.md
 │   ├── agents/          # Standalone roles
 │   ├── skills/          # project-documentation, project-tracking
 │   └── docs/            # Reference docs installed for Codex
@@ -303,7 +303,8 @@ findings judged; `--all` adds up every epic.
 
 The launcher appends `governance/simplicity-and-size.md` to every worker and
 reviewer prompt, so the rules reach the model without depending on it choosing
-to read them. `config/scope-policy.yaml` holds the worker model routing per
+to read them. It appends `governance/criteria-writing.md` to the planner's
+prompt as well (U45). `config/scope-policy.yaml` holds the worker model routing per
 host provider, the default reviewers per workflow, the retry count, the
 minimum CLI versions, timeouts, and the size limits.
 

@@ -56,7 +56,7 @@ provider CLIs run on macOS and Linux.
 - `workers/` contains the planner, implementer, and reviewer prompts launched in fresh provider processes by `scripts/scope_launch.py`.
 - `agents/` contains standalone Scope role definitions for work outside the lifecycle commands.
 - `skills/` contains reusable documentation and tracking skills.
-- `governance/` contains the simplicity-and-size rules appended to every worker and reviewer prompt, and the developer checklist.
+- `governance/` contains the simplicity-and-size rules appended to every worker and reviewer prompt, the criteria-writing rules appended to the planner's, and the developer checklist.
 - `config/scope-policy.yaml` is Scope's single policy file (worker model routing, default reviewers, timeouts, size limits); a project's own reviewers and adjudicator live in `.scope/reviewers.yaml`, written by `scope:reviewers`.
 - `docs/` contains Scope reference documentation.
 
