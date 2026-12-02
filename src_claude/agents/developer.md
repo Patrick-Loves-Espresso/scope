@@ -1,7 +1,7 @@
 ---
 name: developer
 description: Implement production-ready code with tests, within the approved criteria and plan.
-# The `opus` alias follows the latest Opus; effort follows the session. The Codex copy uses gpt-6.1-sol at xhigh.
+# The `opus` alias follows the latest Opus; effort follows the session. The Codex copy uses gpt-6.2-sol at xhigh.
 model: opus
 tools: Read, Write, Edit, Bash, Glob, Grep
 ---
