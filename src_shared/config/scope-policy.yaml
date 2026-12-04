@@ -25,10 +25,11 @@ mandatory_retries: 1  # a failed mandatory reviewer or adjudicator in refinement
 
 # Preflight rejects an older CLI. Claude Code 2.1.278 could not run Opus 5.5 (dry run, 2026-09-23). Codex MCP tool
 # calls under a read-only sandbox were verified on 0.160.0 (U40). GPT-6.2 Sol needs Codex 0.166.0 or later (OpenAI,
-# U46).
+# U46). OpenCode 2.4.3 is the version Scope's OpenCode flags were checked on (U48).
 min_cli_versions:
   claude: "2.1.280"
   codex: "0.166.0"
+  opencode: "2.4.3"
 
 timeouts_seconds:
   planner: 7200

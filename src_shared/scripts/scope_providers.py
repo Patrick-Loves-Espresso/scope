@@ -92,7 +92,7 @@ def preflight(provider: str, model: str, timeout: float, minimum: str | None = N
                 return f"codex CLI lacks {', '.join(missing)}"
         else:
             with _isolated(provider) as env:
-                catalog = _capture([executable, "models"], timeout, env)
+                catalog = _capture([executable, "models", "--standalone"], timeout, env)
             listed = re.search(rf"(?<![\w./-]){re.escape(model)}(?![\w./-])", catalog.stdout + catalog.stderr)
             if listed is None:
                 return f"{provider} does not list model {model}"
@@ -147,8 +147,10 @@ def command(
     if write:
         raise ValueError(f"{provider} is a reviewer-only provider")
     if provider == "opencode":
-        return ["opencode", "run", "--pure", "--agent", "plan", "--model", model,
-                "--variant", effort, "--dir", str(root), prompt]
+        # OpenCode 2 (U48): --standalone runs a private server, because the private data directory otherwise
+        # starts a second background service on the user's port and fails; the effort is the model's #variant;
+        # the working directory is the process's cwd; --pure is gone (DIRECTOR_BIN already disables Director).
+        return ["opencode", "run", "--standalone", "--agent", "plan", "--model", f"{model}#{effort}", prompt]
     raise ValueError(f"unknown provider: {provider}")
 
 
