@@ -141,6 +141,16 @@ def test_gate2_blocks_on_changed_criteria_stale_review_and_uncovered_head(audite
     assert "verification does not cover" in problems
 
 
+def test_gate2_lists_each_accepted_miss_and_a_late_one_needs_new_verification(audited):
+    assert "missed and accepted" not in check(audited, "gate2")["summary"]
+    check(audited, "accept-miss", "--criterion", "AC-002", "--measured", "3.8 in 100 against at most 3",
+          "--approver", "Test user", "--reason", "Accept the miss")
+    result = check(audited, "gate2", expect=1)
+    assert ("### Criteria missed and accepted\n\n- AC-002: 3.8 in 100 against at most 3 (accepted by Test user on "
+            in result["summary"]) and '"Accept the miss")' in result["summary"]
+    assert "verification does not cover" in " | ".join(result["problems"])
+
+
 def test_merge_refuses_moved_branch_dirty_main_and_the_main_checkout(audited, project):
     head = git(audited, "rev-parse", "HEAD")
     assert "not the approved" in check(audited, "merge", "--commit", "0" * 40, "--approver", "u", expect=1)["error"]

@@ -210,10 +210,12 @@ covers the branch head, then prints the Gate 2 summary. After the user
 approves that exact SHA, `scope_check.py merge` re-checks, refuses if the
 branch moved, merges the commit into the base branch with `--no-ff` and the
 trailers `Scope-Approved-Commit`, `Scope-Approved-By`, and `Scope-Approved-On`,
-and removes the worktree. The approved branch is never modified. Only an
+and removes the worktree; its report ends with the remaining post-epic tasks
+(U50). The approved branch is never modified. Only an
 explicit user request records a waiver for an incomplete audit, one per
 missing provider review, and only when at least one independent review
-completed; it is a quality risk, never a pass.
+completed; it is a quality risk, never a pass. Gate 2 also lists each
+criterion missed and accepted (below), with its figure and the user's words.
 
 ### 4.5 `/overseer`
 
@@ -263,7 +265,7 @@ commit; a later commit stays covered only when it changes nothing but
 | `scope_launch.py` | `work` (planner, implementer) and `review` (full, challenge, verify, adjudicate, check, diagnose) jobs |
 | `scope_review.py` | `review.md` parsing, finding states, `status`, user `decide` |
 | `scope_verify.py` | `run`, `size`, `covers`, `lines` |
-| `scope_check.py` | `criteria`, `approve`, `plan`, `gate2`, `merge`, `waive` |
+| `scope_check.py` | `criteria`, `approve`, `plan`, `gate2`, `merge`, `waive`, `accept-miss` |
 | `scope_reviewers.py` | `show` (with `--preflight`), `set` (the project's), `epic` (one epic's request, in `review.md`), `metrics` (one epic or `--all`) |
 | `scope_oversee.py` | `audit`: the project's audit reviewers, read-only and in parallel, on an overseer's filled drift-audit prompt; reports under `tmp_debug/scope-runs/oversight-<name>/`, nothing committed |
 
@@ -373,7 +375,11 @@ validation command of the plan with a POSIX `sh -c` in its own process group
 (a timeout stops the whole group), replacing `{junit}` with a fresh log path, and reads the JUnit XML that standard reporters write (pytest
 `--junitxml`, `gotestsum --junitfile`, a Jest or Vitest JUnit reporter). A run fails on
 a non-zero exit, a missing JUnit file, a failure or error in the XML, or a skip
-without a reason. Each criterion's mapped tests must have run and passed;
+without a reason. Each criterion's mapped tests must have run and passed,
+except an accepted miss (U49): `scope_check.py accept-miss` records the
+user's acceptance, the measured figure, and their words in `approvals.yaml`
+(a renewed Gate 1 clears them), and its bar test, still mapped, runs as an
+expected failure that must fail; the run records it as `missed, accepted`;
 `command:<id>` maps a criterion to an exit-code-only command and is recorded as
 such. Milestone runs require a criterion once every story listing it is
 finished; `final` and `remediation` runs require all. Milestone runs also

@@ -39,7 +39,11 @@ For each story, in plan order:
 Decide reversible implementation choices yourself and note each in one
 decision-log line. When a measurement misses a criterion, apply the
 criterion's **If missed** line and record the result; stop for the user only
-when that line says so or the criterion has none. When you need to depart from the reviewed plan in one of
+when that line says so or the criterion has none. A miss that stands (the line
+says record it and continue, or the user accepted it) keeps its bar test
+mapped, as an expected failure that must fail (pytest `xfail(strict=True)` or
+the language's equivalent) whose reason names the decision, and the measured
+figure goes in the decision log; mark no other test that way. When you need to depart from the reviewed plan in one of
 these ways, record the change in the decision log, commit, and stop with
 `STATUS: needs_check` before doing it:
 

@@ -105,6 +105,35 @@ def test_failures_missing_tests_and_unexplained_skips_fail_the_run(planned, fake
     assert "latest run failed" in scope("scope_verify.py", "covers", "--epic", EPIC, cwd=planned, expect=1)["reason"]
 
 
+def accept_miss(root: Path, criterion: str = "AC-002", expect: int = 0) -> dict:
+    return scope("scope_check.py", "accept-miss", "--epic", EPIC, "--criterion", criterion, "--measured",
+                 "empty names raise ValueError", "--approver", "Test user", "--reason", "Accept the miss",
+                 cwd=root, expect=expect)
+
+
+def test_an_accepted_miss_passes_only_as_an_expected_failure_and_a_renewed_gate_1_clears_it(planned, fake):
+    bar = "\n\nimport pytest\n\n\n@pytest.mark.xfail(strict=True, reason='O-1')\ndef test_rejects_empty_name():\n"
+    build(planned, TEST + bar + "    assert greet('') == ''\n")
+    assert "AC-002: mapped tests skipped" in run(planned, expect=1)["problems"]
+    assert accept_miss(planned)["accepted_miss"]["reason"] == "Accept the miss"
+    assert git(planned, "log", "-1", "--format=%s") == f"implement({EPIC}): the user accepts the AC-002 miss"
+    record = run(planned)
+    assert record["outcome"] == "passed" and record["acceptance"]["AC-002"] == "missed, accepted"
+    build(planned, TEST + bar + "    assert True\n")  # the bar is met: strict xfail fails, so the record must go
+    assert "1 failed" in " | ".join(run(planned, expect=1)["problems"])
+    build(planned, TEST + bar + "    assert greet('') == ''\n")
+    renewed = scope("scope_check.py", "approve", "--epic", EPIC, "--source", "Test user", cwd=planned)
+    assert renewed["cleared_accepted_misses"] == ["AC-002"]
+    assert "AC-002: mapped tests skipped" in run(planned, expect=1)["problems"]
+
+
+def test_a_miss_is_accepted_only_for_a_known_criterion_under_the_current_approval(planned, fake):
+    assert "AC-009 is not a criterion" in accept_miss(planned, "AC-009", expect=1)["error"]
+    criteria = planned / EPIC_DIR / "acceptance-criteria.md"
+    criteria.write_text(criteria.read_text() + "\n")
+    assert "renew Gate 1 approval first" in accept_miss(planned, expect=1)["error"]
+
+
 def test_milestone_runs_require_only_done_criteria(planned, fake):
     build(planned)
     set_plan(planned, "criteria: [AC-001], status: todo", "criteria: [AC-001], status: done")
