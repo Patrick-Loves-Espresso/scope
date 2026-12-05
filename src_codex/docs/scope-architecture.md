@@ -210,7 +210,8 @@ covers the branch head, then prints the Gate 2 summary. After the user
 approves that exact SHA, `scope_check.py merge` re-checks, refuses if the
 branch moved, merges the commit into the base branch with `--no-ff` and the
 trailers `Scope-Approved-Commit`, `Scope-Approved-By`, and `Scope-Approved-On`,
-and removes the worktree. The approved branch is never modified. Only an
+and removes the worktree; its report ends with the remaining post-epic tasks
+(U50). The approved branch is never modified. Only an
 explicit user request records a waiver for an incomplete audit, one per
 missing provider review, and only when at least one independent review
 completed; it is a quality risk, never a pass. Gate 2 also lists each

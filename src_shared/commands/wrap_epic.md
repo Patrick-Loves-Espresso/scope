@@ -100,3 +100,12 @@ Report the approved SHA, the merge commit and its trailers, the base branch,
 the archived epic path, and the removed worktree. Recommend `/sync_product
 <epic>` (Codex: `scope:sync_product <epic>`) when the epic changed product
 scope, terminology, or workflows.
+
+End with a section **Remaining post-epic tasks**: every step still needed
+after the merge, each with who does it and where it is recorded. Gather them
+from the archived plan (Dependencies, Progress log, Decision log, Surprises
+and discoveries: deploys, migrations, data runs, follow-up epics, anything
+deferred), the accepted misses and their follow-ups, the audit's accepted
+quality tradeoffs and optional reviewers' open minor findings, owner
+questions left open, and the base branch if it is not pushed. When Director
+is installed, add this epic's open items. Write "None" when nothing remains.
