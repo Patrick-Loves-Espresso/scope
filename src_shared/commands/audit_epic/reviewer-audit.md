@@ -11,7 +11,8 @@ Judge:
    into unchanged callers and consumers where needed.
 2. **Tests.** The tests mapped to each criterion assert real behavior through
    that entry point, not mocks of the thing under test. The verification record
-   matches the logs.
+   matches the logs. A criterion `missed, accepted` is the user's decision in
+   `approvals.yaml`: check its figure against the logs, not the decision.
 3. **Completeness and safety.** Nothing is unwired, stubbed, dead, or unsafe;
    error cases in the criteria behave as stated.
 4. **Docs against code, both directions.** Every doc obligation is done; the

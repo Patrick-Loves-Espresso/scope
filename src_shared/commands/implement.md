@@ -98,7 +98,10 @@ context, external integrations, or uncertainty warrant it. Act on its status:
   re-approve, cut, or re-plan (see "Renewing Gate 1 on the branch").
 - `needs_user`: ask the user every question at once; continue with a fresh
   implementer whose task carries the answers. An answer that changes the
-  acceptance criteria goes through "Renewing Gate 1 on the branch".
+  acceptance criteria goes through "Renewing Gate 1 on the branch". When the
+  user accepts a missed measurement, record it first: `$PY "$S/scope_check.py"
+  accept-miss --epic $EPIC --criterion <AC> --measured "<figure against the
+  bar>" --approver "<user>" --reason "<the user's words>"`.
 - `blocked` or a failed job: read the job log named in the JSON. Relaunch a
   fresh implementer once with the diagnosis; if it fails again, report blocked.
 
@@ -125,7 +128,10 @@ $PY "$S/scope_verify.py" run --epic $EPIC --milestone final
 The runner executes the plan's validation commands on the committed state,
 checks that the tests mapped to every criterion ran and passed, and commits
 `verification.yaml`. On `failed`, launch a fresh implementer with the problems
-it lists, then run it again.
+it lists, then run it again. A criterion `skipped` because its approved **If
+missed** line let the miss stand is recorded with `accept-miss` as above (the
+Gate 1 approver; that line as the reason) before the rerun. Renewing Gate 1
+clears every accepted miss.
 
 ## 3. Audit
 

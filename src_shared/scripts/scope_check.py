@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural checks, the Gate 1 approval record, Gate 2, and the pinned merge."""
+"""Structural checks, the Gate 1 approval record, accepted misses, Gate 2, and the pinned merge."""
 
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ def gate2(root: Path, epic: Path, policy: dict[str, Any]) -> dict[str, Any]:
     reviewed = [f"{row['name']} ({', '.join(row['models'])})" for row in ran["reviewers"] if row["completed"]]
     judged = [f"{row['name']} ({', '.join(row['models'])}), queried {row['runs']} times" for row in ran["adjudicators"]
               if row["completed"]]
-    run = covered.get("run") or {}
+    run, misses = covered.get("run") or {}, scope_verify.accepted_misses(epic)
     docs = [p for p in git(root, "diff", "--name-only", base, "HEAD", "--", "docs/").splitlines()
             if not p.startswith("docs/epics/")]
     lines = [
@@ -168,6 +168,9 @@ def gate2(root: Path, epic: Path, policy: dict[str, Any]) -> dict[str, Any]:
         f"- Adjudicator: {'; '.join(judged) or 'not queried'}",
         *(["- Single reviewer: only one reviewer audited this epic"] if len(reviewed) == 1 else []),
         *(f"- {state.replace('_', ' ')}: {keys}" for state, keys in closed.items() if keys), "",
+        *(["### Criteria missed and accepted", "",
+            *(f"- {key}: {row['measured']} (accepted by {row['approved_by']} on {row['approved_on']}: "
+              f"\"{row['reason']}\")" for key, row in misses.items()), ""] if misses else []),
         "### Verification", "",
         f"- {run.get('milestone')} run on `{run.get('tested_commit')}`: {run.get('outcome')}",
         *(f"- {row['id']}: exit {row['exit_code']}, {row.get('counts') or row.get('gap') or 'exit code only'}"
@@ -199,10 +202,10 @@ def cmd_approve(args: argparse.Namespace) -> None:
         "commit": git(root, "log", "-1", "--format=%H", "--", relative),
         "approved_by": " ".join(args.source.split()), "approved_on": date.today().isoformat(),
     }}
-    approvals = epic / "approvals.yaml"
+    approvals, cleared = epic / "approvals.yaml", sorted(scope_verify.accepted_misses(epic))
     approvals.write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8")
     commit_paths(root, [approvals], f"refine({args.epic}): approve acceptance criteria (Gate 1)")
-    emit(record)
+    emit({**record, "cleared_accepted_misses": cleared})  # a renewed approval needs each miss accepted again
 
 
 def cmd_plan(args: argparse.Namespace) -> None:
@@ -261,22 +264,46 @@ def cmd_waive(args: argparse.Namespace) -> None:
     emit({"waived": args.missing, "commit": git(root, "rev-parse", "HEAD")})
 
 
+def cmd_accept_miss(args: argparse.Namespace) -> None:
+    root = repo_root(args.root)
+    epic = find_epic(root, args.epic)
+    criteria = check_criteria(root, epic)
+    if criteria["approval"]["status"] != "approved":
+        raise ScopeError(f"acceptance criteria are {criteria['approval']['status']}; renew Gate 1 approval first")
+    if args.criterion not in criteria["criteria"]:
+        raise ScopeError(f"{args.criterion} is not a criterion of {args.epic}: {criteria['criteria']}")
+    path = epic / "approvals.yaml"
+    record = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = {"criterion": args.criterion, "measured": " ".join(args.measured.split()),
+             "approved_by": " ".join(args.approver.split()), "approved_on": date.today().isoformat(),
+             "reason": " ".join(args.reason.split())}
+    others = [row for row in record.get("accepted_misses") or [] if row["criterion"] != args.criterion]
+    record["accepted_misses"] = [*others, entry]
+    path.write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    commit_paths(root, [path], f"implement({args.epic}): the user accepts the {args.criterion} miss")
+    emit({"accepted_miss": entry, "commit": git(root, "rev-parse", "HEAD")})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    subs = {name: commands.add_parser(name) for name in ("criteria", "approve", "plan", "gate2", "merge", "waive")}
+    names = ("criteria", "approve", "plan", "gate2", "merge", "waive", "accept-miss")
+    subs = {name: commands.add_parser(name) for name in names}
     subs["approve"].add_argument("--source", required=True)
     subs["merge"].add_argument("--commit", required=True)
-    for name in ("merge", "waive"):
+    for name in ("merge", "waive", "accept-miss"):
         subs[name].add_argument("--approver", required=True)
+    for name in ("waive", "accept-miss"):
+        subs[name].add_argument("--reason", required=True)
     subs["waive"].add_argument("--missing", required=True)
-    subs["waive"].add_argument("--reason", required=True)
+    subs["accept-miss"].add_argument("--criterion", required=True)
+    subs["accept-miss"].add_argument("--measured", required=True)
     for sub in subs.values():
         sub.add_argument("--epic", required=True)
         sub.add_argument("--root")
     args = parser.parse_args()
     handlers = {"criteria": cmd_criteria, "approve": cmd_approve, "plan": cmd_plan, "gate2": cmd_gate2,
-                "merge": cmd_merge, "waive": cmd_waive}
+                "merge": cmd_merge, "waive": cmd_waive, "accept-miss": cmd_accept_miss}
     run_cli(handlers[args.command], args)
 
 

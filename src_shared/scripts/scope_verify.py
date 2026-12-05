@@ -116,6 +116,13 @@ def _normalize(reference: str) -> str:
     return re.sub(r"\.py(?=\.|$)", "", reference.replace("::", ".").replace("/", "."))
 
 
+def accepted_misses(epic: Path) -> dict[str, dict[str, Any]]:
+    """Misses the user accepted (`scope_check.py accept-miss`), by criterion; a renewed Gate 1 clears them."""
+    path = epic / "approvals.yaml"
+    record = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
+    return {entry["criterion"]: entry for entry in record.get("accepted_misses") or []}
+
+
 def criterion_status(references: list[str], cases: list[dict[str, Any]], exit_codes: dict[str, int | None]) -> str:
     statuses = []
     for reference in references:
@@ -205,13 +212,15 @@ def cmd_run(args: argparse.Namespace) -> None:
     done = {ac for story in stories for ac in story.get("criteria") or []} - unfinished - later
     required = set(criteria_ids(epic)) if not milestone else done
     exit_codes = {row["id"]: row["exit_code"] for row in rows if "exit_code" in row}
-    acceptance = {}
+    accepted, acceptance = accepted_misses(epic), {}
     for criterion in criteria_ids(epic):
         status = criterion_status(tests.get(criterion) or [], cases, exit_codes)
         if criterion in required and stopped and status == "missing":
             status = "not run"
+        if criterion in accepted and status == "skipped":  # the bar test ran as an expected failure
+            status = "missed, accepted"
         acceptance[criterion] = status if criterion in required else f"pending ({status})"
-        if criterion in required and status not in ("passed", "passed_by_exit_code", "not run"):
+        if criterion in required and status not in ("passed", "passed_by_exit_code", "not run", "missed, accepted"):
             problems.append(f"{criterion}: mapped tests {status}")
     size = size_report(root, epic, policy)
     record = {

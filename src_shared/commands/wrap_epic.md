@@ -73,6 +73,7 @@ Show the summary exactly as printed:
 - the audit verdict, the reviewers and adjudicator who ran (a single
   reviewer is flagged), rejected and adjudicated findings, accepted quality
   tradeoffs, optional reviewers' open minor findings, and any waiver;
+- each criterion missed and accepted, with its figure and the user's words;
 - the verification summary;
 - the doc changes and the plan's decision log;
 - the commit list.
