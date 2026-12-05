@@ -78,7 +78,7 @@ def test_an_unavailable_reviewer_is_replaced_only_by_a_recorded_request(planned,
     assert "- reviewer kimi-v3 · opencode · moonshot/kimi-v3 · high · mandatory" in text
     assert "- replaced codex by kimi-v3" in text and "- reviewer kimi-v3 · moonshot/kimi-v3/high · completed" in text
     opencode = next(c["args"] for c in calls(fake) if c["provider"] == "opencode")
-    assert opencode[:4] == ["run", "--pure", "--agent", "plan"] and "moonshot/kimi-v3" in opencode
+    assert opencode[:4] == ["run", "--standalone", "--agent", "plan"] and "moonshot/kimi-v3#high" in opencode
 
 
 def test_invalid_review_output_is_recorded(planned, fake, monkeypatch):
@@ -267,10 +267,11 @@ def test_show_preflights_each_reviewer_and_the_adjudicator(planned, fake, monkey
 
 
 def test_a_cli_older_than_the_policy_minimum_is_refused(planned, fake, monkeypatch):
-    monkeypatch.setenv("FAKE_VERSION", "2.1.278")  # the policy requires claude 2.1.280; codex's 0.166.0 is met
+    monkeypatch.setenv("FAKE_VERSION", "2.1.278")  # below claude's 2.1.280 and opencode's 2.4.3; codex's 0.166.0 is met
     old = "claude CLI claude 2.1.278 is older than 2.1.280; update it"
     shown = reviewers(planned, "show", "--preflight")
-    assert shown["refine"]["preflight"] == {"claude": old, "codex": "ready", "adjudicator": "ready"}
+    assert shown["refine"]["preflight"] == {
+        "claude": old, "codex": "ready", "adjudicator": "opencode CLI opencode 2.1.278 is older than 2.4.3; update it"}
     assert work(planned, expect=1)["error"] == old
     result = review(planned, "refine", "full")
     assert rows(result) == [("claude", "unavailable"), ("codex", "completed")]
@@ -306,6 +307,15 @@ def probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, script: st
     path.write_text("#!/bin/sh\n" + script)
     path.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}/usr/bin:/bin")
+
+
+def test_opencode_preflight_lists_models_on_a_private_server(tmp_path, monkeypatch):
+    # OpenCode 2 lists nothing from a private data directory unless --standalone keeps it off the user's service.
+    probe(tmp_path, monkeypatch, "opencode",
+          'case "$1 $2" in "--version ") echo "opencode v2.4.3";; "models --standalone") echo meta/m;; esac\n')
+    assert providers.preflight("opencode", "meta/m", 1, "2.4.3") is None
+    assert providers.preflight("opencode", "meta/m", 1, "2.5.0") == (
+        "opencode CLI opencode v2.4.3 is older than 2.5.0; update it")
 
 
 @pytest.mark.parametrize(
@@ -361,7 +371,8 @@ def test_commands_keep_the_harvested_read_only_and_write_flags(tmp_path):
     assert [mcp[i + 1] for i, arg in enumerate(mcp) if arg == "-c" and "mcp_servers" in mcp[i + 1]] == [
         'mcp_servers.codegraph.command="codegraph"', 'mcp_servers.codegraph.args=["serve", "--mcp"]',
         "mcp_servers.codegraph.startup_timeout_sec=60"]
-    assert providers.command("opencode", write=False, **common)[-1] == "P"
+    assert providers.command("opencode", write=False, **common) == [
+        "opencode", "run", "--standalone", "--agent", "plan", "--model", "m#high", "P"]
     with pytest.raises(ValueError):
         providers.command("opencode", write=True, **common)
     with pytest.raises(ValueError):

@@ -275,9 +275,11 @@ only read tools and read-only `git`/`codegraph` commands; Codex runs `exec
 `workspace-write` for workers (implementers in a worktree also get the git
 directory via `--add-dir` so they can commit), and its reviewers get the
 CodeGraph MCP server through `-c mcp_servers.codegraph.*` when the checkout has
-an index (U40); OpenCode runs `--pure --agent
-plan` with a private data directory per run, because concurrent runs on its
-shared SQLite database fail. Claude workers run with background tasks
+an index (U40); OpenCode 2 runs `--standalone --agent
+plan` with the effort as the model's `#variant` and a private data directory
+per run, because concurrent runs on its shared SQLite database fail; without
+`--standalone` that private directory would start a second background service
+on the user's port and fail (U48). Claude workers run with background tasks
 disabled and shell timeouts raised to the job's limits, so a long test run
 stays in the foreground instead of dying when the `--print` session ends. Preflight checks each CLI's version (against
 `min_cli_versions` in the policy), flags, authentication, or model catalog.

@@ -34,7 +34,7 @@ import time
 from sample import CRITERIA, PLAN
 
 PROVIDER, ARGS = sys.argv[1], sys.argv[2:]
-MODEL = ARGS[ARGS.index("--model") + 1] if "--model" in ARGS else ""
+MODEL = ARGS[ARGS.index("--model") + 1].split("#")[0] if "--model" in ARGS else ""  # OpenCode appends #effort
 NAME = re.sub(r"[^a-z0-9-]+", "-", MODEL.rsplit("/", 1)[-1].lower()).strip("-")
 
 
