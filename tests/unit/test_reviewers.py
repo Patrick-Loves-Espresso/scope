@@ -61,7 +61,7 @@ def test_max_needs_an_explicit_request_and_the_defaults_have_no_adjudicator(proj
     (project / ".scope" / "reviewers.yaml").unlink()
     shown = reviewers(project, "show", expect=1)
     assert shown["refine"]["source"] == "default"
-    assert [entry["name"] for entry in shown["refine"]["reviewers"]] == ["opus", "gpt-6-2-sol"]
+    assert [entry["name"] for entry in shown["refine"]["reviewers"]] == ["opus", "gpt-6-3-astra"]
     assert shown["refine"]["problems"] == ["no adjudicator: the user must choose its CLI, exact model, and effort"]
     assert "no adjudicator" in reviewers(project, "set", "--add-optional", "opencode", "zai/glm-5.3", "high",
                                          expect=1)["error"]
@@ -75,8 +75,8 @@ def test_max_needs_an_explicit_request_and_the_defaults_have_no_adjudicator(proj
     assert ambiguous == "no reviewer 'opencode'; reviewers: ['opus', 'kimi-v3', 'glm-5-3']"
     no_change = reviewers(project, "epic", "--epic", EPIC, "--workflow", "refine", "--requested", "x", expect=1)
     assert no_change["error"] == "no change requested"
-    duplicate = request(project, "refine", "--add", "codex", "gpt-6.2-sol", "xhigh", expect=1)["error"]
-    assert duplicate == "two reviewers would both be named gpt-6-2-sol"
+    duplicate = request(project, "refine", "--add", "codex", "gpt-6.3-astra", "xhigh", expect=1)["error"]
+    assert duplicate == "two reviewers would both be named gpt-6-3-astra"
 
 
 def test_opencode_reviewers_run_in_parallel_with_private_data_directories(planned, fake, tmp_path):
