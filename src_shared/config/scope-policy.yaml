@@ -21,6 +21,10 @@ default_reviewers:
   audit:
     - {cli: claude, model: opus, effort: xhigh}
     - {cli: codex, model: gpt-6.2-sol, effort: xhigh}
+# The red team that /epic_refine runs once after its review settles (U55), until the project chooses
+# its own (`red_team` under `refine` in .scope/reviewers.yaml). Manual red teams on Codex at high effort
+# found what the refine review missed; GPT-6.3 Astra gives about 3x the included usage of 6.2 Astra.
+default_red_team: {cli: codex, model: gpt-6.3-astra, effort: high}
 mandatory_retries: 1  # a failed mandatory reviewer or adjudicator in refinement or audit is retried once
 
 # Preflight rejects an older CLI. Claude Code 2.1.278 could not run Opus 5.5 (dry run, 2026-09-23). Codex MCP tool

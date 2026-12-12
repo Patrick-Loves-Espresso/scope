@@ -1,6 +1,6 @@
 ---
 name: reviewers
-description: Show or change the project's reviewers and adjudicator for /epic_refine and /audit_epic, with a preflight of each.
+description: Show or change the project's reviewers, adjudicator, and red team for /epic_refine and /audit_epic, with a preflight of each.
 args: "[the change, in your words]"
 ---
 
@@ -23,7 +23,8 @@ $PY "$S/scope_reviewers.py" show --preflight
 
 With no change requested, show the result per workflow (`refine` and
 `audit`): each reviewer with its CLI, model, effort, mandatory or optional,
-and preflight status; the adjudicator; any problems and warnings. Then stop.
+and preflight status; the adjudicator; refine's red team; any problems and
+warnings. Then stop.
 
 ## What a reviewer is
 
@@ -40,6 +41,10 @@ and preflight status; the adjudicator; any problems and warnings. Then stop.
 - Each workflow has one adjudicator. It settles every rejected finding that
   its raiser maintains. Scope assumes no model: when one is missing, ask the
   user for its CLI, exact model, and effort.
+- `refine` also has one red team. `/epic_refine` runs it once after the
+  review settles, to attack the plan; it verifies its own findings. Without a
+  choice, Scope's default applies (`show` lists it). `--red-team` changes it,
+  for `refine` only.
 - `refine` serves `/epic_refine`; `audit` serves `/audit_epic` and the checks
   in `/implement`. Change both unless the user names one: architecture,
   epic_refine, refine, or planning means `refine`; implementation, implement,
@@ -55,7 +60,8 @@ reviewer, its exact model, or its CLI when only one reviewer uses that CLI:
 ```bash
 $PY "$S/scope_reviewers.py" set --workflow refine|audit|both \
   [--add CLI MODEL EFFORT] [--add-optional CLI MODEL EFFORT] [--remove NAME] \
-  [--replace NAME CLI MODEL EFFORT] [--adjudicator CLI MODEL EFFORT] [--allow-max]
+  [--replace NAME CLI MODEL EFFORT] [--adjudicator CLI MODEL EFFORT] \
+  [--red-team CLI MODEL EFFORT] [--allow-max]
 ```
 
 Show the user the result as above, every warning in plain words (an
@@ -66,5 +72,5 @@ offer to commit it. A refused change prints why; fix it with the user.
 
 ## Final response
 
-The reviewers and adjudicator per workflow, with their preflight status, and
-any warning still standing.
+The reviewers, adjudicator, and red team per workflow, with their preflight
+status, and any warning still standing.

@@ -208,6 +208,7 @@ check_install() {
     for path in \
       commands/epic_refine.md commands/implement.md commands/audit_epic.md commands/wrap_epic.md \
       commands/epic_refine/reviewer-refinement.md commands/epic_refine/reviewer-challenge.md \
+      commands/epic_refine/reviewer-redteam.md \
       commands/audit_epic/reviewer-audit.md \
       commands/overseer.md commands/overseer/drift-audit.md commands/overseer/oversight.md \
       workers/planner.md workers/implementer.md workers/reviewer.md \

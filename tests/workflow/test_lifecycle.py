@@ -58,7 +58,13 @@ def refine(root: Path) -> None:
     assert work(root, "planner", "Resolve the open findings in review.md.")["status"] == "done"
     assert status(root, "refine")["pending"] == {"needs_verification": ["R1.claude.1"]}
     verified = review(root, "refine", "verify")
-    assert verified["summary"]["settled"], verified["summary"]
+    assert verified["summary"]["settled"] and not verified["summary"]["red_team_ran"], verified["summary"]
+    attacked = review(root, "refine", "redteam")  # U55: one red-team pass once the review settles
+    assert attacked["summary"]["pending"] == {"needs_disposition": ["R3.red-team-gpt-6-3-astra.1"]}
+    assert work(root, "planner", "Resolve the open findings in review.md.")["status"] == "done"
+    rechecked = review(root, "refine", "verify")
+    assert rechecked["reviewers"][0]["name"] == "red-team-gpt-6-3-astra"
+    assert rechecked["summary"]["settled"] and rechecked["summary"]["red_team_ran"], rechecked["summary"]
     assert scope("scope_check.py", "criteria", "--epic", EPIC, cwd=root)["approval"]["status"] == "approved"
     report = scope("scope_reviewers.py", "metrics", "--epic", EPIC, "--workflow", "refine", cwd=root)
     claude = next(row for row in report["reviewers"] if row["name"] == "claude")
@@ -135,6 +141,7 @@ def test_full_lifecycle(project: Path, fake: Path) -> None:
     assert (project / "docs/architecture/05-building-blocks.md").is_file()
     review_text = (archived / "review.md").read_text()
     assert "- R1.claude.1 · claude: verified" in review_text and "- A1.codex.1 · codex: verified" in review_text
+    assert "- R3.red-team-gpt-6-3-astra.1 · red-team-gpt-6-3-astra: verified" in review_text
 
     jobs = calls(fake)
     claude_reviews = [c["args"] for c in jobs if c["provider"] == "claude" and "Reviewer" in c["first_line"]]

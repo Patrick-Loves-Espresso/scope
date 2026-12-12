@@ -181,6 +181,9 @@ def test_check_records_size_and_diagnosis_records_an_outcome(planned, fake):
         ("refine", "diagnose", ("--finding", "R9.claude.1"), "--finding must name"),
         ("refine", "adjudicate", (), "no findings need"),
         ("audit", "challenge", (), "has no challenge mission"),
+        ("audit", "redteam", (), "has no redteam mission"),
+        ("refine", "redteam", ("--reviewers", "claude"), "chosen with scope_reviewers.py epic --red-team"),
+        ("refine", "full", ("--reviewers", "red-team-gpt-6-3-astra"), "runs only the redteam mission"),
     ],
 )
 def test_review_argument_errors(planned, fake, workflow, mission, extra, message):
@@ -262,7 +265,8 @@ def test_show_preflights_each_reviewer_and_the_adjudicator(planned, fake, monkey
     monkeypatch.setenv("FAKE_UNAVAILABLE", "codex")
     shown = reviewers(planned, "show", "--preflight")
     assert shown["refine"]["preflight"] == {
-        "claude": "ready", "codex": "codex --version failed", "adjudicator": "ready"}
+        "claude": "ready", "codex": "codex --version failed", "adjudicator": "ready",
+        "red_team": "codex --version failed"}
     assert shown["audit"]["source"] == "project" and shown["audit"]["problems"] == []
 
 
@@ -271,7 +275,8 @@ def test_a_cli_older_than_the_policy_minimum_is_refused(planned, fake, monkeypat
     old = "claude CLI claude 2.1.278 is older than 2.1.280; update it"
     shown = reviewers(planned, "show", "--preflight")
     assert shown["refine"]["preflight"] == {
-        "claude": old, "codex": "ready", "adjudicator": "opencode CLI opencode 2.1.278 is older than 2.4.3; update it"}
+        "claude": old, "codex": "ready", "adjudicator": "opencode CLI opencode 2.1.278 is older than 2.4.3; update it",
+        "red_team": "ready"}
     assert work(planned, expect=1)["error"] == old
     result = review(planned, "refine", "full")
     assert rows(result) == [("claude", "unavailable"), ("codex", "completed")]
@@ -625,3 +630,51 @@ def test_a_requested_recheck_resends_closed_findings_to_their_raiser(planned, fa
     monkeypatch.setenv("FAKE_VERIFY_OUTCOME", "still_open")
     reopened = review(planned, "refine", "verify", "--recheck")
     assert reopened["summary"]["pending"] == {"needs_disposition": ["R1.claude.1"]}
+
+
+RED_TEAM = "red-team-gpt-6-3-astra"  # the policy default, gpt-6.3-astra on Codex (U55)
+
+
+def test_a_red_team_round_attacks_the_settled_plan_and_verifies_its_own_findings(planned, fake, monkeypatch):
+    monkeypatch.setenv("FAKE_REFINE_FINDER", "nobody")
+    settled = review(planned, "refine", "full")["summary"]
+    assert settled["settled"] and not settled["red_team_ran"]
+    assert settled["red_team"] == {"name": RED_TEAM, "cli": "codex", "model": "gpt-6.3-astra", "effort": "high"}
+    monkeypatch.setenv("FAKE_FAIL_ONCE", "gpt-6-3-astra")
+    attacked = review(planned, "refine", "redteam", "--context", "a retry must never greet twice")
+    assert [(row["name"], row["role"], row["status"]) for row in attacked["reviewers"]] == [
+        (RED_TEAM, "red_team", "completed")]
+    assert attacked["reviewers"][0]["retried_after"].startswith("failed: transient provider error")
+    summary = attacked["summary"]
+    assert summary["red_team_ran"] and not summary["settled"]
+    assert summary["pending"] == {"needs_disposition": [f"R2.{RED_TEAM}.1"]}
+    text = (planned / EPIC_DIR / "review.md").read_text()
+    assert "## refine 2 · redteam · " in text
+    assert f"- red_team {RED_TEAM} · gpt-6.3-astra/high · completed · changes_required · " in text
+    assert f"### R2.{RED_TEAM}.1 · major · data_integrity" in text
+    assert f"#### Verdict ({RED_TEAM})\n\nNo: a retry greets twice." in text
+    prompt = sorted((planned / "tmp_debug" / "scope-runs").rglob("*-refine-redteam/prompt-*.md"))[-1].read_text()
+    assert "## Focus: red team" in prompt and "## Focus: refinement review" not in prompt
+    assert "- Mission: redteam" in prompt and "## Owner's concerns\n\na retry must never greet twice" in prompt
+    codex = [c["args"] for c in calls(fake) if c["provider"] == "codex" and c["name"] == "gpt-6-3-astra"]
+    assert codex and all(args[args.index("--sandbox") + 1] == "read-only" for args in codex)
+    monkeypatch.delenv("FAKE_FAIL_ONCE")
+    work(planned, task="Resolve the open findings in review.md.")
+    verified = review(planned, "refine", "verify")
+    assert rows(verified) == [(RED_TEAM, "completed")]
+    assert verified["summary"]["settled"] and verified["summary"]["red_team_ran"]
+    assert f"- R2.{RED_TEAM}.1 · {RED_TEAM}: verified — checked the repository" in (
+        planned / EPIC_DIR / "review.md").read_text()
+    report = reviewers(planned, "metrics", "--epic", EPIC, "--workflow", "refine")
+    row = next(row for row in report["reviewers"] if row["name"] == RED_TEAM)
+    assert (row["runs"], row["major"], row["fixed"]) == ("2", "1 (1)", 1)
+
+
+def test_a_clean_red_team_round_keeps_the_review_settled(planned, fake, monkeypatch):
+    monkeypatch.setenv("FAKE_REFINE_FINDER", "nobody")
+    monkeypatch.setenv("FAKE_REDTEAM_CLEAN", "gpt-6-3-astra")
+    review(planned, "refine", "full")
+    clean = review(planned, "refine", "redteam")
+    assert clean["reviewers"][0]["decision"] == "approve"
+    assert clean["summary"]["settled"] and clean["summary"]["red_team_ran"]
+    assert f"#### Verdict ({RED_TEAM})\n\nYes: nothing breaks." in (planned / EPIC_DIR / "review.md").read_text()

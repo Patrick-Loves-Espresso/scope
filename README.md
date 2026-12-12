@@ -31,7 +31,7 @@ for genuine product decisions.
 - **`/prd_create`** — Interview the user to create a lightweight first-pass PRD before refinement
 - **`/prd_refine`** — Interactively refine a product requirements document using a checklist-driven approach
 - **`/prd_breakdown`** — Break the PRD into implementable epics with architecture and dependency analysis
-- **`/epic_refine`** — Draft observable acceptance criteria with your goals, a size estimate and a "not building" list, have your reviewers challenge them (what breaks, what is over-built) before your approval, write a living plan, and settle one review by your reviewers
+- **`/epic_refine`** — Draft observable acceptance criteria with your goals, a size estimate and a "not building" list, have your reviewers challenge them (what breaks, what is over-built) before your approval, write a living plan, settle one review by your reviewers, then have a red team attack the settled plan once
 - **`/implement`** — Build the plan in a git worktree with one implementer that commits per story, runner-executed tests, a size check after each story, finalized docs, and the independent audit
 - **`/audit_epic`** — Your reviewers audit the branch independently, including docs against code; findings are fixed and verified, or rejected and adjudicated
 - **`/wrap_epic`** — Show the exact commit for your approval and merge exactly that commit, with the approval recorded in the merge commit
@@ -157,9 +157,12 @@ uses local Markdown documentation in `./docs` and local YAML tracking in
 `./tracking`; Jira and Confluence are not required.
 
 **Upgrading from Scope 1.x.** Reinstall; the installers remove the old
-lifecycle files. An epic in progress on the old version is re-planned: run
-`/epic_refine` on it, which removes its old-format artifacts, re-drafts the
-criteria for your approval, and writes a new plan. What happens to code
+lifecycle files. An epic in progress on the old version is re-planned: remove
+its old-format artifacts (`design.md`, `delivery-manifest.yaml`,
+`file-plan-story-*.yaml`, `refinement-*`, `implementation-*`,
+`audit-findings.yaml`, `epic_audit.md`, `reviews/`) with a commit, then run
+`/epic_refine` on it, which re-drafts the criteria for your approval and
+writes a new plan. What happens to code
 already produced under the old version is your decision.
 
 **Upgrading to configurable reviewers.** Reviewers are no longer fixed to
@@ -209,6 +212,13 @@ There are two sets: `refine`, used by `/epic_refine`, and `audit`, used by
 - **one adjudicator**, which settles every rejected finding that its reviewer
   maintains. Scope assumes no model for it: until you choose one,
   `/epic_refine` and `/audit_epic` stop and ask you to.
+- **one red team**, `refine` only. Once the review settles, `/epic_refine` runs
+  it once to attack the plan: settled decisions stay settled, and each finding
+  gives a concrete failure scenario and the smallest fix, ending with a verdict
+  on whether the plan is safe to implement. Its findings are fixed or rejected
+  like any other, and it verifies the fixes. The default is Codex
+  `gpt-6.3-astra` at `high`; change it with `--red-team`. It runs unless you
+  tell `/epic_refine` to skip it.
 
 Without your own choice, the defaults are Claude (`opus`) and Codex
 (`gpt-6.2-sol`), at `high` effort for refinement and `xhigh` for the audit.

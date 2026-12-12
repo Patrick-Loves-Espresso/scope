@@ -136,6 +136,7 @@ orchestration; the scripts do the deterministic work.
   2. GATE 1: user approves → approvals.yaml (blob hash + commit)
   3. planner writes plan.md
   4. the epic's reviewers review; fix or reject; verify; adjudicate
+     then the red team attacks the settled plan once; same loop
 /implement  (worktree wip/<epic>, branch epic/<epic>)
   5. one implementer: commit per story, size check per story, runner per milestone
   6. docs finalized, epic folder archived on the branch
@@ -167,8 +168,17 @@ reason (U44). One
 full review by the epic's reviewers follows, and the orchestrator loops on
 `scope_review.py status` (section 7) until the review is settled.
 
-Epics planned by Scope 1.x are re-planned: their old-format artifacts are
-removed with a commit, and the criteria are re-drafted and re-approved.
+The epic's red team then attacks the settled plan once (`review --mission
+redteam`, U55) unless the user skips it. Its brief
+(`commands/epic_refine/reviewer-redteam.md`) is adversarial: the approved
+criteria and the user's decisions in `review.md` are settled ground, findings
+already there are not repeated, and each finding gives a concrete failure
+scenario with file:line evidence and the smallest fix; it ends with a verdict
+on whether the plan is safe to implement, recorded in `review.md`. Its
+findings are tracked like any other and loop through section 7 until the
+review is settled again; the red team verifies its own fixes. `status`
+reports `red_team_ran`; settlement does not require it, so epics refined
+before U55 stay settled.
 
 ### 4.2 `/implement`
 
@@ -295,7 +305,10 @@ finding IDs and allowed outcome words count.
 exact model string it takes, and an effort; its name, used in finding IDs,
 derives from the model (`zai/glm-5.3` → `glm-5-3`). Each workflow (`refine`;
 `audit`, which also serves `/implement`'s checks) has mandatory and optional
-reviewers and one adjudicator. The project's choices live in
+reviewers and one adjudicator; `refine` also has one red team, named
+`red-team-<model>` so it may share a reviewer's model, defaulting to the
+policy's `default_red_team` (Codex GPT-6.3 Astra, high). The project's choices
+live in
 `.scope/reviewers.yaml`, written only by `/scope_reviewers` and never touched
 by the installers. Without it the policy's defaults apply (Claude and Codex)
 with no adjudicator, so refinement and audit stop until the user chooses one;
