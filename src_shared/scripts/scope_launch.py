@@ -30,9 +30,11 @@ FOCUS = {
     "refine": SCOPE_ROOT / "commands" / "epic_refine" / "reviewer-refinement.md",
     "audit": SCOPE_ROOT / "commands" / "audit_epic" / "reviewer-audit.md",
     "challenge": SCOPE_ROOT / "commands" / "epic_refine" / "reviewer-challenge.md",
+    "redteam": SCOPE_ROOT / "commands" / "epic_refine" / "reviewer-redteam.md",
 }
 DECISIONS = {
     "full": {"approve", "changes_required"},
+    "redteam": {"approve", "changes_required"},
     "challenge": {"done"},
     "verify": {"done"},
     "adjudicate": {"done"},
@@ -40,7 +42,7 @@ DECISIONS = {
     "diagnose": {"diagnosed"},
 }
 REVIEW_MISSIONS = {"full", "verify", "adjudicate", "diagnose"}
-MISSIONS = {"refine": REVIEW_MISSIONS | {"challenge"}, "audit": REVIEW_MISSIONS, "implement": {"check"}}
+MISSIONS = {"refine": REVIEW_MISSIONS | {"challenge", "redteam"}, "audit": REVIEW_MISSIONS, "implement": {"check"}}
 RECHECKABLE = {"closed", "closed_unverified", "closed_rejected", "accepted_tradeoff"}
 REPORTED = ("name", "role", "cli", "model", "effort", "optional", "status", "decision", "error", "duration_seconds",
             "retried_after")
@@ -165,9 +167,9 @@ NO_ADJUDICATOR = ("no adjudicator is set for the {workflow} workflow; the user m
 
 
 def _verifier(raiser: str, chosen: dict[str, Any], raised: set[str]) -> dict[str, Any]:
-    """Who checks a raiser's finding: the raiser, else its replacement, else the first mandatory reviewer that did
-    not raise it (U18: a removed reviewer's open findings are still checked)."""
-    by_name = {entry["name"]: entry for entry in chosen["reviewers"]}
+    """Who checks a raiser's finding: the raiser (the red team too, U55), else its replacement, else the first
+    mandatory reviewer that did not raise it (U18: a removed reviewer's open findings are still checked)."""
+    by_name = _team(chosen)
     name = raiser
     while name not in by_name and name in chosen["replaced"]:
         name = chosen["replaced"][name]
@@ -175,12 +177,24 @@ def _verifier(raiser: str, chosen: dict[str, Any], raised: set[str]) -> dict[str
     return by_name.get(name) or next((entry for entry in mandatory if entry["name"] not in raised), mandatory[0])
 
 
+def _team(chosen: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The reviewers by name, with the red team when the workflow has one."""
+    red_team = [chosen["red_team"]] if chosen.get("red_team") else []
+    return {entry["name"]: entry for entry in [*chosen["reviewers"], *red_team]}
+
+
 def _assignments(args: argparse.Namespace, review: reviews.Review, chosen: dict[str, Any]) -> list[dict[str, Any]]:
-    by_name = {entry["name"]: entry for entry in chosen["reviewers"]}
+    by_name = _team(chosen)
     explicit = args.reviewers.split(",") if args.reviewers else []
     unknown = [name for name in explicit if name not in by_name]
     if unknown:
         raise ScopeError(f"unknown reviewers {unknown}; this epic's reviewers: {sorted(by_name)}")
+    if args.mission == "redteam":
+        if explicit:
+            raise ScopeError("the red team is chosen with scope_reviewers.py epic --red-team")
+        return [{"reviewer": chosen["red_team"], "findings": {}, "credit": {}}]
+    if chosen.get("red_team") and chosen["red_team"]["name"] in explicit and args.mission != "verify":
+        raise ScopeError("the red team runs only the redteam mission and the verification of its own findings")
     if args.mission in ("full", "challenge"):
         return [{"reviewer": entry, "findings": {}, "credit": {}}
                 for entry in ([by_name[name] for name in explicit] or chosen["reviewers"])]
@@ -233,8 +247,8 @@ def _assignments(args: argparse.Namespace, review: reviews.Review, chosen: dict[
 def reviewer_prompt(args: argparse.Namespace, root: Path, epic: Path, review: reviews.Review, findings: dict,
                     cli: str) -> str:
     parts = [_read(SCOPE_ROOT / "workers" / "reviewer.md")]
-    if args.mission in ("full", "challenge"):
-        parts.append(_read(FOCUS[args.workflow if args.mission == "full" else "challenge"]))
+    if args.mission in ("full", "challenge", "redteam"):
+        parts.append(_read(FOCUS[args.workflow if args.mission == "full" else args.mission]))
     assignment = [
         "## Assignment", "", f"- Mission: {args.mission}", f"- Epic: `{args.epic}`, folder `{epic.relative_to(root)}`",
         f"- Repository root: `{root}`", f"- CodeGraph: {codegraph_line(cli, root, reviewer=True)}",
@@ -251,6 +265,8 @@ def reviewer_prompt(args: argparse.Namespace, root: Path, epic: Path, review: re
         parts.append(f"## Findings under review\n\n{blocks}")
     if args.mission == "check":
         parts.append(f"## Change to check\n\n{args.context}")
+    if args.mission == "redteam" and args.context:
+        parts.append(f"## Owner's concerns\n\n{args.context}")
     parts.append("## Governance (appended by Scope)\n\n" + _read(GOVERNANCE))
     return "\n\n".join(parts) + "\n"
 
@@ -291,7 +307,7 @@ def _run_reviewer(args, root, epic, review, policy, out, assignment, suffix: str
     try:
         if row["decision"] not in DECISIONS[args.mission]:
             raise ValueError(f"missing or invalid DECISION line: {row['decision']!r}")
-        if args.mission == "full":
+        if args.mission in ("full", "redteam"):
             row["findings"] = reviews.parse_findings(text)
         elif args.mission in ("verify", "adjudicate"):
             row["outcomes"] = reviews.parse_outcomes(text, assignment["findings"])
@@ -343,7 +359,7 @@ def _round_lines(args, number: int, commit: str, rows: list[dict], size: dict | 
                 resets[finding_id] = f"{outcome} by {name}"
         if args.mission == "diagnose":
             lines.append(f"- {args.finding} · {name}: diagnosis — see Diagnosis ({name}) below")
-        extra = {"full": "Suggestions", "challenge": "Challenge", "diagnose": "Diagnosis",
+        extra = {"full": "Suggestions", "redteam": "Verdict", "challenge": "Challenge", "diagnose": "Diagnosis",
                  "check": "Rationale"}.get(args.mission)
         body = section(row["text"], extra) if extra else None
         if body and body.lower() not in ("none", "- none"):

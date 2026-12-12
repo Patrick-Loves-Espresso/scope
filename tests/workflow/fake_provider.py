@@ -13,6 +13,7 @@ sample project. A knob's comma list names CLIs or reviewer names (derived from
 - FAKE_HANG: comma list of providers that sleep on a job
 - FAKE_INVALID: comma list of providers that return malformed reviews
 - FAKE_REFINE_FINDER / FAKE_AUDIT_FINDER: reviewer raising the one major finding
+- FAKE_REDTEAM_CLEAN: red team that finds nothing (by default it raises one major finding)
 - FAKE_MINOR_FINDER: reviewer raising one minor finding in every full review
 - FAKE_PYTHON: interpreter the sample plan uses for pytest
 - FAKE_OVERSIZE: implementer writes far more code than planned
@@ -193,6 +194,14 @@ def reviewer(prompt: str) -> str:
     if mission == "adjudicate":
         outcome = os.environ.get("FAKE_ADJUDICATION") or "rejection_upheld"
         return "DECISION: done\n\n## Outcomes\n" + "".join(f"- {i}: {outcome} — examined from scratch\n" for i in ids)
+    if mission == "redteam":
+        if listed("FAKE_REDTEAM_CLEAN"):
+            return "DECISION: approve\n\n## Findings\n\nNone\n\n## Verdict\nYes: nothing breaks.\n"
+        return (
+            "DECISION: changes_required\n\n## Findings\n\n### F1\n- severity: major\n- category: data_integrity\n"
+            "- evidence: plan.md S1 greets twice on a retry\n- correction: make S1 idempotent\n"
+            "- closure: the plan names the retry test\n\n## Verdict\nNo: a retry greets twice.\n"
+        )
     if mission == "challenge":
         return ("DECISION: done\n\n## Challenge\n- C1 · simplify · major · AC-001: one trimming rule would do.\n"
                 "  - evidence: AC-001 lists three cases\n  - fix: keep one rule; saves 20 lines, risks nothing\n"

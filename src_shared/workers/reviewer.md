@@ -74,6 +74,25 @@ DECISION: done
 - not checked: <what you could not verify, or None>
 ```
 
+## Mission: redteam
+
+You are the epic's red team, after its refine review settled. Apply the focus
+section appended below. Here a concrete failure scenario counts as evidence
+even though it has not happened; the other standards hold. Your findings are
+tracked like a full review's. Return the full mission's format with
+`## Verdict` in place of `## Suggestions`:
+
+```markdown
+DECISION: approve | changes_required
+
+## Findings
+<as in Mission: full, or None>
+
+## Verdict
+<yes or no: is the plan safe to implement as it stands? Then the top reasons,
+at most five lines, and what you could not verify>
+```
+
 ## Mission: verify
 
 You raised the findings listed in the assignment, or check them for a

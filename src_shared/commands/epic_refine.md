@@ -1,13 +1,14 @@
 ---
 name: epic_refine
-description: Draft acceptance criteria for user approval (Gate 1), write the living plan, and settle one independent review.
+description: Draft acceptance criteria for user approval (Gate 1), write the living plan, settle one independent review, and run one red team.
 args: "{epic-id}"
 ---
 
 # epic_refine
 
 You orchestrate. A fresh planner writes the criteria and the plan; reviewers
-challenge the criteria and review the plan; an adjudicator settles disputes.
+challenge the criteria and review the plan; a red team then attacks the plan;
+an adjudicator settles disputes.
 Never write the criteria, plan, findings, or `approvals.yaml` yourself, and
 never review yourself. You talk to the user; workers and reviewers do not.
 Invoking this command authorizes sending the epic's documents and the
@@ -29,11 +30,6 @@ S="$SCOPE_ROOT/scripts"; PY=python3                # interpreter with Scope's re
 Require exactly one `docs/epics/<epic-dir>/` whose name starts with the epic
 ID, with a `details.md`. If `codegraph` is on PATH and `.codegraph/` is missing,
 run `codegraph init` when `git check-ignore -q .codegraph/` succeeds.
-
-An epic planned by an older Scope version: `git rm -r` its `design.md`,
-`delivery-manifest.yaml`, `file-plan-story-*.yaml`, `refinement-*`,
-`implementation-*`, `audit-findings.yaml`, `epic_audit.md`, and `reviews/`,
-commit `refine(<epic>): remove old-format artifacts`, and re-draft below.
 
 **Reviewers.** Run `$PY "$S/scope_reviewers.py" show --epic $EPIC`. Without a
 `refine` adjudicator, stop: the user chooses one with `/scope_reviewers`
@@ -123,6 +119,10 @@ Act on the first that applies, then check status again:
 - Nothing pending but not settled: rerun each reviewer in `missing_reviews`
   as in step 4; if none is missing, the plan changed after the last round, so
   run the full review again.
+- Settled, `red_team_ran` false: run the red team once, unless the user skips
+  it: `review --workflow refine --mission redteam [--context "<the user's own
+  concerns for this epic, if any>"]`. Its findings go through this loop. If it
+  fails twice, ask the user whether to rerun it later or skip it.
 
 Verification passes check only the named findings and add nothing new. No
 finding is accepted because a round budget ran out.
@@ -134,15 +134,16 @@ review settled only after that round, once status is settled again.
 
 ## 6. Finish
 
-When status reports `settled: true`, confirm `scope_check.py criteria` and
-`scope_check.py plan` pass, then commit the epic folder with
-`refine(<epic>): plan ready for implementation`.
+When status reports `settled: true` and the red team ran (or the user skipped
+it), confirm `scope_check.py criteria` and `scope_check.py plan` pass, then
+commit the epic folder with `refine(<epic>): plan ready for implementation`.
 
 ## Final response
 
 Report: approval source and blob, the size estimate, stories with complexity
 and estimates, findings by outcome (fixed, rejected and how adjudicated,
-accepted quality tradeoffs), doc obligations, and anything open; end with the
-table of `$PY "$S/scope_reviewers.py" metrics --epic $EPIC --workflow refine`.
+accepted quality tradeoffs), the red team's verdict (or the user's words
+skipping it), doc obligations, and anything open; end with the table of
+`$PY "$S/scope_reviewers.py" metrics --epic $EPIC --workflow refine`.
 Recommend `/implement <epic>` (Codex: `scope:implement <epic>`) only when
 settled. Never report success with a check failing or a finding open.
