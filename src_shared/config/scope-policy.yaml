@@ -13,14 +13,15 @@ workers:
 
 # Reviewers used until the project chooses its own with /scope_reviewers (stored in
 # .scope/reviewers.yaml, which a reinstall never touches). Refinement runs at high effort
-# (plan §4.3). There is no default adjudicator: Scope cannot assume credits for any model (U25).
+# (plan §4.3). Codex reviewers run GPT-6.3 Astra, the Codex workers GPT-6.2 Sol (U51).
+# There is no default adjudicator: Scope cannot assume credits for any model (U25).
 default_reviewers:
   refine:
     - {cli: claude, model: opus, effort: high}
-    - {cli: codex, model: gpt-6.2-sol, effort: high}
+    - {cli: codex, model: gpt-6.3-astra, effort: high}
   audit:
     - {cli: claude, model: opus, effort: xhigh}
-    - {cli: codex, model: gpt-6.2-sol, effort: xhigh}
+    - {cli: codex, model: gpt-6.3-astra, effort: xhigh}
 # The red team that /epic_refine runs once after its review settles (U55), until the project chooses
 # its own (`red_team` under `refine` in .scope/reviewers.yaml). Manual red teams on Codex at high effort
 # found what the refine review missed; GPT-6.3 Astra gives about 3x the included usage of 6.2 Astra.
