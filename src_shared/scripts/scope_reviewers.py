@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The project's and each epic's reviewers and adjudicator, their preflight, and reviewer metrics."""
+"""The project's and each epic's reviewers, adjudicator, and red team, their preflight, and reviewer metrics."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from scope_common import (
 )
 
 SHOWN = ("name", "cli", "model", "effort", "optional")
+RED_TEAM_REFINE_ONLY = "only refinement has a red team: use --workflow refine"
 
 
 def _entry(values: list[str], role: str = "reviewer", optional: bool = False) -> dict[str, Any]:
@@ -25,7 +26,7 @@ def _entry(values: list[str], role: str = "reviewer", optional: bool = False) ->
 
 
 def apply(current: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
-    """The settings after the requested removals, replacements, additions, and adjudicator."""
+    """The settings after the requested removals, replacements, additions, adjudicator, and red team."""
     chosen = {**current, "reviewers": list(current["reviewers"]), "replaced": dict(current["replaced"])}
 
     def index(name: str) -> int:
@@ -52,14 +53,21 @@ def apply(current: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
     chosen["reviewers"] += [_entry(values, optional=True) for values in args.add_optional or []]
     if args.adjudicator:
         chosen["adjudicator"] = _entry(args.adjudicator, "adjudicator")
+    if args.red_team and chosen.get("red_team"):
+        chosen["red_team"] = _entry(args.red_team, "red_team")
     return chosen
+
+
+def _others(chosen: dict[str, Any]) -> list[dict[str, Any]]:
+    """The adjudicator and the red team, when set."""
+    return [entry for entry in (chosen["adjudicator"], chosen.get("red_team")) if entry]
 
 
 def check(chosen: dict[str, Any], allow_max: bool) -> tuple[list[str], list[str]]:
     """Errors that make the settings unusable, and warnings the user should hear."""
     errors, warnings = [], []
     adjudicator = chosen["adjudicator"]
-    for entry in [*chosen["reviewers"], *([adjudicator] if adjudicator else [])]:
+    for entry in [*chosen["reviewers"], *_others(chosen)]:
         if entry["cli"] not in CLIS:
             errors.append(f"{entry['model']}: the CLI must be one of {', '.join(CLIS)}")
         if entry["cli"] == "opencode" and "/" not in entry["model"]:
@@ -90,13 +98,14 @@ def describe(chosen: dict[str, Any], policy: dict[str, Any] | None = None) -> di
         "source": chosen["source"],
         "reviewers": [{key: entry[key] for key in SHOWN} for entry in chosen["reviewers"]],
         "adjudicator": adjudicator and {key: adjudicator[key] for key in SHOWN[:4]},
+        **({"red_team": {key: chosen["red_team"][key] for key in SHOWN[:4]}} if chosen.get("red_team") else {}),
         "replaced": chosen["replaced"],
     }
     if policy:
         timeout, minimums = policy["timeouts_seconds"]["preflight"], policy["min_cli_versions"]
         status = {}
-        for entry in [*chosen["reviewers"], *([adjudicator] if adjudicator else [])]:
-            key = "adjudicator" if entry["role"] == "adjudicator" else entry["name"]
+        for entry in [*chosen["reviewers"], *_others(chosen)]:
+            key = entry["name"] if entry["role"] == "reviewer" else entry["role"]
             problem = providers.preflight(entry["cli"], entry["model"], timeout, minimums.get(entry["cli"]))
             status[key] = problem or "ready"
         result["preflight"] = status
@@ -125,14 +134,18 @@ def cmd_set(args: argparse.Namespace) -> None:
     root, policy = repo_root(args.root), load_policy()
     path = reviewers_file(root)
     data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
+    if args.red_team and args.workflow == "audit":
+        raise ScopeError(RED_TEAM_REFINE_ONLY)
     current, result = project_settings(root, policy), {}
     for workflow in WORKFLOWS if args.workflow == "both" else (args.workflow,):
         chosen = apply(current[workflow], args)
         errors, warnings = check(chosen, args.allow_max)
         if errors:
             raise ScopeError(f"{workflow}: {'; '.join(errors)}")
+        kept = args.red_team or (data.get(workflow) or {}).get("red_team")  # else the policy default stays in force
         data[workflow] = {"reviewers": [_stored(entry) for entry in chosen["reviewers"]],
-                          "adjudicator": _stored(chosen["adjudicator"])}
+                          "adjudicator": _stored(chosen["adjudicator"]),
+                          **({"red_team": _stored(chosen["red_team"])} if kept and chosen["red_team"] else {})}
         result[workflow] = {**describe({**chosen, "source": "project", "replaced": {}}, policy), "warnings": warnings}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("# Scope reviewers per workflow, written by /scope_reviewers (Codex: scope:reviewers).\n"
@@ -141,19 +154,20 @@ def cmd_set(args: argparse.Namespace) -> None:
 
 
 def cmd_epic(args: argparse.Namespace) -> None:
-    if not (args.add or args.add_optional or args.remove or args.replace or args.adjudicator):
+    if not (args.add or args.add_optional or args.remove or args.replace or args.adjudicator or args.red_team):
         raise ScopeError("no change requested")
+    if args.red_team and args.workflow == "audit":
+        raise ScopeError(RED_TEAM_REFINE_ONLY)
     root, policy = repo_root(args.root), load_policy()
     path = find_epic(root, args.epic) / "review.md"
     chosen = apply(reviews.settings(reviews.parse(path), args.workflow, root, policy), args)
     errors, warnings = check(chosen, args.allow_max)
     if errors:
         raise ScopeError("; ".join(errors))
-    judge = chosen["adjudicator"]
     lines = [f"## {args.workflow} reviewers · {now()}", f"- requested: {' '.join(args.requested.split())}"]
     lines += [f"- reviewer {e['name']} · {e['cli']} · {e['model']} · {e['effort']} · "
               f"{'optional' if e['optional'] else 'mandatory'}" for e in chosen["reviewers"]]
-    lines.append(f"- adjudicator {judge['name']} · {judge['cli']} · {judge['model']} · {judge['effort']}")
+    lines += [f"- {e['role']} {e['name']} · {e['cli']} · {e['model']} · {e['effort']}" for e in _others(chosen)]
     lines += [f"- replaced {old} by {new}" for old, new in chosen["replaced"].items()]
     reviews.append(path, args.epic, lines)
     commit_paths(root, [path], f"review({args.epic}): {args.workflow} reviewers for this epic")
@@ -249,6 +263,7 @@ def main() -> None:
         sub.add_argument("--remove", action="append", metavar="NAME")
         sub.add_argument("--replace", nargs=4, action="append", metavar=("NAME", "CLI", "MODEL", "EFFORT"))
         sub.add_argument("--adjudicator", nargs=3, metavar=("CLI", "MODEL", "EFFORT"))
+        sub.add_argument("--red-team", nargs=3, metavar=("CLI", "MODEL", "EFFORT"), help="refinement only")
         sub.add_argument("--allow-max", action="store_true", help="the user explicitly asked for max effort")
     report.add_argument("--epic")
     report.add_argument("--workflow", choices=WORKFLOWS)

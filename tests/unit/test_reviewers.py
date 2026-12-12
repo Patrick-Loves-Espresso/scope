@@ -26,7 +26,7 @@ def test_set_changes_one_workflow_and_warns_about_a_duplicated_adjudicator(proje
     result = reviewers(project, "set", "--workflow", "refine", "--add-optional", "opencode", "moonshot/kimi-v3", "high",
                        "--adjudicator", "codex", "codex", "high")
     assert result["refine"]["preflight"] == {"claude": "ready", "codex": "ready", "kimi-v3": "ready",
-                                             "adjudicator": "ready"}
+                                             "adjudicator": "ready", "red_team": "ready"}
     assert result["refine"]["warnings"] == ["the adjudicator codex has the same model and effort as a reviewer: it "
                                             "will judge findings its own model raised"]
     data = yaml.safe_load((project / ".scope" / "reviewers.yaml").read_text())
@@ -178,3 +178,39 @@ def test_a_check_falls_back_to_a_reviewer_on_the_hosts_cli_when_no_other_exists(
     git(planned, "commit", "-q", "-m", "plan")
     request(planned, "audit", "--remove", "codex")
     assert rows(review(planned, "implement", "check", "--context", "S1 grew")) == [("claude", "completed")]
+
+
+def test_refinement_has_a_default_red_team_the_user_can_change_for_the_project_or_one_epic(planned, fake):
+    shown = reviewers(planned, "show", "--preflight")
+    assert shown["refine"]["red_team"] == {"name": "red-team-gpt-6-3-astra", "cli": "codex", "model": "gpt-6.3-astra",
+                                           "effort": "high"}
+    assert shown["refine"]["preflight"]["red_team"] == "ready" and "red_team" not in shown["audit"]
+    kept = reviewers(planned, "set", "--workflow", "refine", "--add-optional", "opencode", "moonshot/kimi-v3", "high")
+    assert kept["refine"]["red_team"]["name"] == "red-team-gpt-6-3-astra"
+    path = planned / ".scope" / "reviewers.yaml"
+    assert "red_team" not in yaml.safe_load(path.read_text())["refine"]  # the policy default stays in force
+    same_model = reviewers(planned, "set", "--red-team", "codex", "codex", "xhigh")
+    assert same_model["refine"]["red_team"]["name"] == "red-team-codex" and same_model["refine"]["warnings"] == []
+    reviewers(planned, "set", "--workflow", "refine", "--remove", "kimi-v3")
+    data = yaml.safe_load(path.read_text())
+    assert data["refine"]["red_team"] == {"cli": "codex", "model": "codex", "effort": "xhigh"}
+    assert "red_team" not in data["audit"]
+    refused = reviewers(planned, "set", "--workflow", "audit", "--red-team", "codex", "codex", "high", expect=1)
+    assert refused["error"] == "only refinement has a red team: use --workflow refine"
+    assert "the CLI must be one of" in reviewers(planned, "set", "--red-team", "gemini", "g-3", "high", expect=1)["error"]
+    assert "max effort only" in reviewers(planned, "set", "--red-team", "codex", "codex", "max", expect=1)["error"]
+    epic = request(planned, "refine", "--red-team", "claude", "claude", "high")
+    assert epic["red_team"]["name"] == "red-team-claude" and epic["source"] == "epic"
+    assert "- red_team red-team-claude · claude · claude · high" in (planned / EPIC_DIR / "review.md").read_text()
+    assert reviewers(planned, "show", "--epic", EPIC)["refine"]["red_team"]["name"] == "red-team-claude"
+    assert "only refinement" in request(planned, "audit", "--red-team", "codex", "codex", "high", expect=1)["error"]
+    assert [row["name"] for row in review(planned, "refine", "redteam")["reviewers"]] == ["red-team-claude"]
+
+
+def test_an_epic_request_written_before_the_red_team_existed_uses_the_projects(planned, fake):
+    write_review(planned, "## refine reviewers · t\n- requested: x\n"
+                          "- reviewer claude · claude · claude · high · mandatory\n"
+                          "- adjudicator glm-5-3 · opencode · zai/glm-5.3 · high\n")
+    shown = reviewers(planned, "show", "--epic", EPIC)["refine"]
+    assert shown["source"] == "epic" and [entry["name"] for entry in shown["reviewers"]] == ["claude"]
+    assert shown["red_team"]["name"] == "red-team-gpt-6-3-astra"

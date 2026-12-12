@@ -24,7 +24,7 @@ FIX_OUTCOMES = {"verified", "still_open"}
 REJECTION_OUTCOMES = {"rejection_accepted", "maintained"}
 ADJUDICATION_OUTCOMES = {"rejection_upheld", "finding_upheld", "product_scope"}
 REOPENING = {"still_open", "finding_upheld"}
-REVIEWING = {"full", "verify", "adjudicate"}
+REVIEWING = {"full", "verify", "adjudicate", "redteam"}
 EVIDENCE = {"review.md", "verification.yaml"}
 CLOSED = {"closed", "closed_unverified", "closed_rejected", "accepted_tradeoff", "duplicate", "optional_minor"}
 PREFIX = {"refine": "R", "audit": "A"}
@@ -32,9 +32,9 @@ PREFIX = {"refine": "R", "audit": "A"}
 NAME = r"[a-z][a-z0-9-]*"
 FINDING_ID = rf"[RA]\d+\.{NAME}\.\d+"
 ROUND = re.compile(r"^## (refine|implement|audit) (\d+) · (\w+) · (\S+)$")
-ROW = re.compile(rf"^- (reviewer|adjudicator) ({NAME}) · (\S+) · (\w+) · (\S+)(?: · (\d+)s)?(?: · (optional))?")
+ROW = re.compile(rf"^- (reviewer|adjudicator|red_team) ({NAME}) · (\S+) · (\w+) · (\S+)(?: · (\d+)s)?(?: · (optional))?")
 REQUEST = re.compile(r"^## (refine|audit) reviewers · ")
-CHOSEN = re.compile(rf"^- (reviewer|adjudicator) {NAME} · (\w+) · (\S+) · (\S+)(?: · (mandatory|optional))?$")
+CHOSEN = re.compile(rf"^- (reviewer|adjudicator|red_team) {NAME} · (\w+) · (\S+) · (\S+)(?: · (mandatory|optional))?$")
 REPLACED = re.compile(rf"^- replaced ({NAME}) by ({NAME})$")
 COMMIT = re.compile(r"^- commit: ([0-9a-f]{40})$")
 SIZE = re.compile(r"^- size: actual=(\d+) planned=(\d+)")
@@ -80,8 +80,8 @@ def _request_line(request: dict[str, Any], line: str) -> None:
     if match := CHOSEN.match(line):
         entry = reviewer({"cli": match[2], "model": match[3], "effort": match[4], "optional": match[5] == "optional"},
                          match[1])
-        if match[1] == "adjudicator":
-            request["adjudicator"] = entry
+        if match[1] in ("adjudicator", "red_team"):
+            request[match[1]] = entry
         else:
             request["reviewers"].append(entry)
     elif match := REPLACED.match(line):
@@ -105,7 +105,8 @@ def parse(path: Path) -> Review:
                                "reviewers": [], "commit": None, "size": None})
             elif match := REQUEST.match(line):
                 kind = "request"
-                request = requests[match[1]] = {"reviewers": [], "adjudicator": None, "replaced": {}, "source": "epic"}
+                request = requests[match[1]] = {"reviewers": [], "adjudicator": None, "red_team": None, "replaced": {},
+                                                 "source": "epic"}
             continue
         if kind == "waiver" and line.startswith("- "):
             waiver.append(line[2:])
@@ -137,9 +138,11 @@ def parse(path: Path) -> Review:
 
 
 def settings(review: Review, workflow: str, root: Path, policy: dict[str, Any]) -> dict[str, Any]:
-    """This epic's latest reviewer request for the workflow, else the project's (`implement` uses audit's)."""
+    """This epic's latest reviewer request for the workflow, else the project's (`implement` uses audit's). A
+    request recorded before U55 names no red team: the project's applies."""
     key = "refine" if workflow == "refine" else "audit"
-    return review.requests.get(key) or project_settings(root, policy)[key]
+    project, request = project_settings(root, policy)[key], review.requests.get(key)
+    return {**request, "red_team": request["red_team"] or project["red_team"]} if request else project
 
 
 def raisers(review: Review, finding_id: str) -> set[str]:
@@ -286,6 +289,10 @@ def summary(review: Review, workflow: str, root: Path, epic: Path) -> dict[str, 
         },
         "waiver": review.waiver,
         "waived": sorted(waived(review)),
+        **({"red_team": {key: chosen["red_team"][key] for key in shown[:4]},
+            "red_team_ran": any(entry["workflow"] == "refine" and entry["mission"] == "redteam"
+                                and _succeeded(entry, set()) for entry in review.rounds)}
+           if workflow == "refine" else {}),
     }
 
 

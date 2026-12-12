@@ -37,7 +37,9 @@ def reviewer_name(model: str) -> str:
 
 
 def reviewer(entry: dict[str, Any], role: str = "reviewer") -> dict[str, Any]:
-    return {"name": reviewer_name(str(entry["model"])), "cli": entry["cli"], "model": str(entry["model"]),
+    """A reviewer, adjudicator, or red team; the red team's name is prefixed so a reviewer may share its model."""
+    prefix = "red-team-" if role == "red_team" else ""
+    return {"name": prefix + reviewer_name(str(entry["model"])), "cli": entry["cli"], "model": str(entry["model"]),
             "effort": str(entry["effort"]), "optional": bool(entry.get("optional")), "role": role}
 
 
@@ -47,17 +49,20 @@ def reviewers_file(root: Path) -> Path:
 
 
 def project_settings(root: Path, policy: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Reviewers and adjudicator per workflow: the project's file, else the policy defaults (no adjudicator)."""
+    """Reviewers, adjudicator, and (refine only) red team per workflow: the project's file, else the policy
+    defaults (no adjudicator)."""
     path = reviewers_file(root)
     data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
     settings = {}
     for workflow in WORKFLOWS:
         chosen = data.get(workflow) or {}
         adjudicator = chosen.get("adjudicator")
+        red_team = chosen.get("red_team") or policy["default_red_team"]
         settings[workflow] = {
             "reviewers": [reviewer(entry)
                           for entry in chosen.get("reviewers") or policy["default_reviewers"][workflow]],
             "adjudicator": reviewer(adjudicator, "adjudicator") if adjudicator else None,
+            "red_team": reviewer(red_team, "red_team") if workflow == "refine" else None,
             "replaced": {}, "source": "project" if chosen else "default",
         }
     return settings
