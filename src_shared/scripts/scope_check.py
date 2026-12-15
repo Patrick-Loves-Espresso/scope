@@ -98,6 +98,8 @@ def check_plan(root: Path, epic: Path, policy: dict[str, Any]) -> dict[str, Any]
     errors += [f"duplicate validation id {key}" for key, count in Counter(command_ids).items() if count > 1]
     errors += [f"validation {entry.get('id')}: needs id, command, and type test or check" for entry in commands
                if not (entry.get("id") and entry.get("command") and entry.get("type") in ("test", "check"))]
+    errors += [f"validation {entry.get('id')}: group must be a non-empty name" for entry in commands
+               if "group" in entry and not (isinstance(entry["group"], str) and entry["group"].strip())]
     declared = {entry.get("id") for entry in commands if entry.get("type") == "check"}
     declared |= {entry.get("id") for entry in data.get("unavailable_evidence") or [] if entry.get("reason")}
     errors += [f"validation: declare a `{key}` check, or list it in unavailable_evidence with a reason"

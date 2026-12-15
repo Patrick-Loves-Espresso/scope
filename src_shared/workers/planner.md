@@ -78,7 +78,11 @@ below, then stop.
   `vitest run --reporter=junit --outputFile={junit}` for TypeScript and React.
   Order them fastest first: a milestone run stops at the
   first failing command. Mark slow live or benchmark commands `final_only:
-  true`, with the `criteria` only they prove; milestone runs skip them. Handle the baseline's
+  true`, with the `criteria` only they prove; milestone runs skip them. Give
+  slow commands that use different resources their own `group` so they run at
+  the same time, and keep commands sharing a resource (a database, a port) in
+  one group; concurrent coverage runs need separate `COVERAGE_FILE`s and a
+  `coverage combine` before the coverage check. Handle the baseline's
   failures as the user decided at Gate 1. Map every criterion to the tests that
   prove it.
 - `production_paths` and `test_paths`, plus `expected_paths` for anything else

@@ -391,8 +391,15 @@ such. Milestone runs require a criterion once every story listing it is
 finished; `final` and `remediation` runs require all. Milestone runs also
 skip commands marked `final_only` (the `criteria` they alone prove are due
 only in the final run) and stop at the first failing command; final and
-remediation runs run every command. Coverage of new and changed code is
-checked by a standard tool declared as a `check` command.
+remediation runs run every command. A command may name a `group` (U56):
+consecutive grouped commands form one block whose groups run at the same time
+(each group in plan order), and the next command starts once every group has
+finished; plans without groups run exactly as before. Each command keeps its
+own logs, JUnit file, timeout and row, in plan order; at a milestone a failure
+stops commands not yet started, while running ones finish. Coverage of new and
+changed code is checked by a standard tool declared as a `check` command;
+concurrent coverage runs write separate `COVERAGE_FILE`s that a later check
+combines with `coverage combine`.
 
 `scope_verify.py size` counts production code lines added since the epic
 branch forked (comments, docstrings, and blank lines excluded, by pygments)

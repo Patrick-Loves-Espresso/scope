@@ -190,6 +190,78 @@ def test_a_milestone_run_stops_at_the_first_failing_command(planned, fake):
     assert "not_run" not in final["commands"][1] and "AC-002: mapped tests missing" in final["problems"]
 
 
+def test_consecutive_grouped_entries_form_one_block_and_others_run_alone():
+    entries = [{"id": "u"}, {"id": "a1", "group": "a"}, {"id": "b1", "group": "b"}, {"id": "a2", "group": "a"},
+               {"id": "l"}, {"id": "c1", "group": "c"}]
+    assert [[entry["id"] for entry in block] for block in scope_verify._blocks(entries)] == [
+        ["u"], ["a1", "b1", "a2"], ["l"], ["c1"]]
+    assert scope_verify._blocks([{"id": "u"}, {"id": "l"}]) == [[{"id": "u"}], [{"id": "l"}]]
+
+
+def marker_command(marks: Path, name: str, *, waits_for: tuple[str, ...] = (), exit_code: int = 0) -> str:
+    """Touch `<name>.started`, wait up to 10 s for each named marker, touch `<name>.done`, exit."""
+    waits = "".join(f"i=0; until [ -f {marks}/{other} ]; do i=$((i+1)); [ $i -gt 100 ] && exit 9; sleep 0.1; done; "
+                    for other in waits_for)
+    return f"touch {marks}/{name}.started; {waits}touch {marks}/{name}.done; exit {exit_code}"
+
+
+def grouped_plan(planned: Path, entries: str) -> None:
+    """Insert grouped check commands between the sample's `unit` and `lint` commands and commit."""
+    set_plan(planned, "  - id: lint\n    type: check\n", entries + "  - id: lint\n    type: check\n")
+    git(planned, "add", "-A")
+    git(planned, "commit", "-q", "-m", "plan: grouped validation")
+
+
+def entry(name: str, group: str, command: str) -> str:
+    return f"  - id: {name}\n    type: check\n    group: {group}\n    command: \"{command}\"\n"
+
+
+def test_groups_run_concurrently_in_order_and_keep_one_record_each_in_plan_order(planned, fake, tmp_path):
+    build(planned, TEST + "\n\ndef test_rejects_empty_name():\n    import pytest\n\n    with pytest.raises(ValueError):\n        greet(\"\")\n")
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    # a1 and b1 each wait for the other to start: both pass only when the groups run at the same time.
+    # a2 runs after a1 in its group; lint, after the block, starts only once every group finished.
+    set_plan(planned, "py_compile src/greet.py",
+             f"py_compile src/greet.py && test -f {marks}/a2.done && test -f {marks}/b1.done")
+    grouped_plan(planned, entry("a1", "a", marker_command(marks, "a1", waits_for=("b1.started",)))
+                 + entry("b1", "b", marker_command(marks, "b1", waits_for=("a1.started",)))
+                 + entry("a2", "a", marker_command(marks, "a2", waits_for=("a1.done",))))
+    record = run(planned)
+    assert record["outcome"] == "passed", record["problems"]
+    assert [row["id"] for row in record["commands"]] == ["unit", "a1", "b1", "a2", "lint"]
+    assert all(row["exit_code"] == 0 for row in record["commands"])
+    logs = planned / record["logs"]
+    assert all((logs / f"{name}.log").is_file() and (logs / f"{name}.err.log").is_file()
+               for name in ("unit", "a1", "b1", "a2", "lint"))
+    assert (logs / "unit.xml").is_file()
+    saved = yaml.safe_load((planned / EPIC_DIR / "verification.yaml").read_text())["runs"][-1]
+    assert [row["id"] for row in saved["commands"]] == ["unit", "a1", "b1", "a2", "lint"]
+
+
+def test_a_failure_in_one_group_stops_entries_not_yet_started_at_a_milestone(planned, fake, tmp_path):
+    build(planned, TEST + "\n\ndef test_rejects_empty_name():\n    import pytest\n\n    with pytest.raises(ValueError):\n        greet(\"\")\n")
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    # a1 fails once b1 is running; b1, already running, finishes; a2 and lint have not started and stop.
+    grouped_plan(planned, entry("a1", "a", marker_command(marks, "a1", waits_for=("b1.started",), exit_code=3))
+                 + entry("b1", "b", marker_command(marks, "b1", waits_for=("a1.done",)))
+                 + entry("a2", "a", marker_command(marks, "a2")))
+    all_stories_done(planned)
+    record = run(planned, milestone="M2", expect=1)
+    rows = {row["id"]: row for row in record["commands"]}
+    assert [row["id"] for row in record["commands"]] == ["unit", "a1", "b1", "a2", "lint"]
+    assert rows["a1"]["exit_code"] == 3 and rows["b1"]["exit_code"] == 0
+    assert rows["a2"]["not_run"] == rows["lint"]["not_run"] == "an earlier command failed"
+    assert not (marks / "a2.started").exists()
+    assert record["problems"] == ["a1: exit code 3"] and record["acceptance"]["AC-002"] == "not run"
+    for name in ("a1", "b1"):
+        (marks / f"{name}.started").unlink()
+        (marks / f"{name}.done").unlink()
+    final = run(planned, expect=1)  # final runs run every command
+    assert all("not_run" not in row for row in final["commands"]) and (marks / "a2.done").is_file()
+
+
 def test_missing_junit_gaps_and_dirty_trees(planned, fake):
     build(planned)
     set_plan(planned, "--junitxml={junit}", "--junitxml={junit}; rm -f {junit}")

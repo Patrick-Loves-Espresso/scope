@@ -96,6 +96,10 @@ def test_changed_criteria_need_renewed_approval_with_diff_and_delta(project):
         (', reason: "the sample has no type checker"}', "}", "declare a `types` check"),
         ("  - id: lint\n    type: check\n", "  - id: lint\n    type: check\n    criteria: [AC-009]\n",
          "validation lint: unknown criterion AC-009"),
+        ("  - id: lint\n    type: check\n", "  - id: lint\n    type: check\n    group: \"\"\n",
+         "validation lint: group must be a non-empty name"),
+        ("  - id: lint\n    type: check\n", "  - id: lint\n    type: check\n    group: [py]\n",
+         "validation lint: group must be a non-empty name"),
         ("docs:\n  - {target", "documents:\n  - {target", "docs: declare"),
         ("story: S1, change", "story: S7, change", "needs a target and an owner story"),
     ],
@@ -105,6 +109,13 @@ def test_plan_structure_errors(project, old, new, error):
     assert old in PLAN
     write(project, "plan.md", PLAN.replace(old, new))
     assert any(error in item for item in check(project, "plan", expect=1)["errors"])
+
+
+def test_plan_accepts_named_validation_groups(project):
+    write(project, "acceptance-criteria.md", CRITERIA)
+    write(project, "plan.md", PLAN.replace("    type: test\n", "    type: test\n    group: py\n")
+          .replace("    type: check\n", "    type: check\n    group: lint\n"))
+    assert check(project, "plan")["errors"] == []
 
 
 def test_plan_complexity_exception_and_estimate_warning(project):
