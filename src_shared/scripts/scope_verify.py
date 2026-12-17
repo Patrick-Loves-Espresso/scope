@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import shlex
 import subprocess
+import threading
 from typing import Any
 import xml.etree.ElementTree as ElementTree
 
@@ -175,6 +177,17 @@ def _run_command(root: Path, entry: dict[str, Any], out: Path, timeout: float) -
     return row, cases, problems
 
 
+def _blocks(entries: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Consecutive entries with a `group` form one block whose groups run concurrently; others run alone, in order."""
+    blocks: list[list[dict[str, Any]]] = []
+    for entry in entries:
+        if entry.get("group") is not None and blocks and blocks[-1][0].get("group") is not None:
+            blocks[-1].append(entry)
+        else:
+            blocks.append([entry])
+    return blocks
+
+
 def cmd_run(args: argparse.Namespace) -> None:
     root, policy = repo_root(args.root), load_policy()
     epic = find_epic(root, args.epic)
@@ -191,15 +204,33 @@ def cmd_run(args: argparse.Namespace) -> None:
     rows: list[dict[str, Any]] = []
     cases: list[dict[str, Any]] = []
     problems: list[str] = []
-    for entry in plan["validation"]:
-        if milestone and (entry.get("final_only") or problems):  # final-only commands wait; a failure stops the run
-            rows.append({"id": entry["id"], "command": entry["command"],
-                         "not_run": "final only" if entry.get("final_only") else "an earlier command failed"})
-            continue
-        row, found, issues = _run_command(root, entry, out, policy["timeouts_seconds"]["validation_command"])
-        rows.append(row)
-        cases += found
-        problems += issues
+    timeout, failed = policy["timeouts_seconds"]["validation_command"], threading.Event()
+
+    def attempt(entry: dict[str, Any]) -> tuple[dict[str, Any], list, list]:
+        if milestone and (entry.get("final_only") or failed.is_set()):  # final-only commands wait; a failure stops the run
+            return {"id": entry["id"], "command": entry["command"],
+                    "not_run": "final only" if entry.get("final_only") else "an earlier command failed"}, [], []
+        result = _run_command(root, entry, out, timeout)
+        if result[2]:
+            failed.set()
+        return result
+
+    for block in _blocks(plan["validation"]):
+        groups: dict[str | None, list[dict[str, Any]]] = {}
+        for entry in block:
+            groups.setdefault(entry.get("group"), []).append(entry)
+        if len(groups) == 1:
+            outcomes = [[attempt(entry) for entry in block]]
+        else:  # different groups run at the same time; each group runs its own commands in order
+            with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+                outcomes = list(pool.map(lambda members: [attempt(entry) for entry in members], groups.values()))
+        results = {entry["id"]: result for members, done in zip(groups.values(), outcomes)
+                   for entry, result in zip(members, done)}
+        for entry in block:  # records keep the plan's order
+            row, found, issues = results[entry["id"]]
+            rows.append(row)
+            cases += found
+            problems += issues
     stopped = any(row.get("not_run") == "an earlier command failed" for row in rows)
     tests = plan.get("acceptance_tests") or {}
     final_only = {entry["id"] for entry in plan["validation"] if entry.get("final_only")}

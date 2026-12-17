@@ -60,6 +60,17 @@ Order the commands fastest first: a milestone run stops at the first failing
 command, while final and remediation runs run them all. A slow live or
 benchmark command can be `final_only: true`: milestone runs skip it, and the
 `criteria` it alone proves are due only in the final run.
+Commands that use different resources can run at the same time: give each a
+`group: <name>`. Consecutive entries with a `group` form one block; its groups
+run at the same time, each group's entries in plan order, and the next entry
+starts once every group has finished. Put commands that share a resource (a
+database, a port, a build folder) in the same group. Each entry keeps its own
+logs, JUnit file, timeout and row, in plan order. A failure at a milestone
+stops the entries not yet started; running ones finish. Concurrent
+`pytest --cov` runs each write their own data file
+(`COVERAGE_FILE=.coverage.<id>`, no shared `--cov-report` file), and an
+ungrouped check after the block runs `coverage combine` (then `coverage xml`)
+before the coverage check.
 `type: check` commands (lint, types, coverage) count by exit code. Every
 plan declares a `lint` and a `types` check; a project without such a tool
 lists the id in `unavailable_evidence` with the reason. Check coverage of new
