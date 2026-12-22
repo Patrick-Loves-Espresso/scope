@@ -361,7 +361,7 @@ state only.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or the
   [Codex](https://developers.openai.com/codex) CLI, authenticated; Scope uses
   the reviewers you choose with `/scope_reviewers` (Claude and Codex by
-  default). Claude Code must be 2.1.280 or newer (preflight checks it)
+  default). Claude Code must be 2.1.354 or newer (preflight checks it)
 - [OpenCode](https://opencode.ai) for reviewers or an adjudicator on other
   models (optional; each run gets a private data directory, so parallel runs
   do not collide)
