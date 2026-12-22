@@ -271,8 +271,8 @@ def test_show_preflights_each_reviewer_and_the_adjudicator(planned, fake, monkey
 
 
 def test_a_cli_older_than_the_policy_minimum_is_refused(planned, fake, monkeypatch):
-    monkeypatch.setenv("FAKE_VERSION", "2.1.278")  # below claude's 2.1.280 and opencode's 2.4.3; codex's 0.166.0 is met
-    old = "claude CLI claude 2.1.278 is older than 2.1.280; update it"
+    monkeypatch.setenv("FAKE_VERSION", "2.1.278")  # below claude's 2.1.354 and opencode's 2.4.3; codex's 0.166.0 is met
+    old = "claude CLI claude 2.1.278 is older than 2.1.354; update it"
     shown = reviewers(planned, "show", "--preflight")
     assert shown["refine"]["preflight"] == {
         "claude": old, "codex": "ready", "adjudicator": "opencode CLI opencode 2.1.278 is older than 2.4.3; update it",
@@ -281,7 +281,7 @@ def test_a_cli_older_than_the_policy_minimum_is_refused(planned, fake, monkeypat
     result = review(planned, "refine", "full")
     assert rows(result) == [("claude", "unavailable"), ("codex", "completed")]
     assert result["summary"]["missing_reviews"] == ["claude"]
-    monkeypatch.setenv("FAKE_VERSION", "2.1.280")
+    monkeypatch.setenv("FAKE_VERSION", "2.1.354")
     assert work(planned)["status"] == "done"
 
 
